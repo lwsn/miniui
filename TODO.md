@@ -35,3 +35,14 @@ Things dropped or deferred along the way.
 - [ ] Vehicle override bars may show Blizzard's bar on top of ours
 - [ ] Stance bar: confirm clicking the active form cancels it
 - [ ] Pet bar: confirm right-click autocast isn't blocked
+
+## Objective tracker
+
+First pass (`tracker/`): Blizzard's tracker rebuilt with outlined text,
+quests grouped by zone and sorted by distance, quest items on their own bar.
+
+- [ ] Scenario: UI widgets (delve status, zone widgets), stage art, spell buttons
+- [ ] Find-group (LFG eye) buttons on quests and scenarios
+- [ ] Auto-track quests in the current zone (Kaliel's Tracker)
+- [ ] "New" marker on recently accepted quests (SylingTracker)
+- [ ] Animations, reward toasts and the bonus objective banner

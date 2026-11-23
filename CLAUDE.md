@@ -13,8 +13,8 @@ Blizzard_GamepadActionBars ("Camelot").
   (`ns.media.font.regular` / `.semibold`). Create text with `ns.CreateText`.
   Backgrounds are always dark, so text has no shadow or outline. The exception
   is text drawn on icons or the map (aura timers and counts, action button
-  text, minimap text, chat tabs and the chat's tab-row buttons, which sit on
-  the game world), which uses `'OUTLINE'`, never a drop shadow. Don't put
+  text, minimap text, chat tabs and the chat's tab-row buttons, and the
+  objective tracker, which sit on the game world), which uses `'OUTLINE'`, never a drop shadow. Don't put
   text on bright fills.
 - **Muted colours.** Bars use a dark fill. The background is the fill times
   `ns.colors.BG_SHADE`, and text is the fill mixed toward white by
