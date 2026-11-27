@@ -5,8 +5,9 @@ local oUF = ns.oUF
 -- power bar's height, name on the left and health percentage on the right,
 -- inside it, no outline. Your own debuffs sit above the bar and a cast bar
 -- hangs below. The target is marked by Blizzard's enlarged scale only; a mob
--- you have threat on gets a muted red edge. Friendly plates (where shown at
--- all) are reduced to the name.
+-- you have threat on gets a muted red edge. A target marker icon (skull,
+-- cross, ...) sits left of the bar. Friendly plates (where shown at all) are
+-- reduced to the name and marker.
 --
 -- Built on oUF's nameplate driver, which keeps Blizzard's plates (widgets,
 -- soft target icons, protected friendly plates in instances) underneath and
@@ -28,6 +29,8 @@ local CAST_HEIGHT = 10
 local CAST_TEXT_SIZE = 9
 local AURA_SIZE = 18
 local AURA_MAX = 6
+local MARKER_SIZE = 20 -- UI units
+local MARKER_GAP = 2 -- pixels between the marker and the bar
 
 -- Edge colour while you have threat on the mob (any UnitThreatSituation
 -- status above 0: pulling ahead of the tank, or it's on you).
@@ -137,6 +140,24 @@ local function UpdateThreat(self, _, unit)
 	end
 end
 
+-- Target marker ---------------------------------------------------------------------
+
+-- On this client GetRaidTargetIndex returns nil for an unmarked unit and a
+-- secret number for a marked one. The secret goes straight to
+-- SetRaidTargetIconTexture, which takes it; Lua only checks for nil (as
+-- Plater does).
+local function UpdateMarker(self)
+	local element = self.RaidTargetIndicator
+	local unit = self.__unit
+	local index = unit and GetRaidTargetIndex(unit)
+	if index then
+		SetRaidTargetIconTexture(element, index)
+		element:Show()
+	else
+		element:Hide()
+	end
+end
+
 -- Enemy or friendly --------------------------------------------------------------
 
 -- Friendly plates show only the name, outlined since it then sits on the
@@ -194,6 +215,15 @@ local function Relayout(self)
 	divider:SetPoint('TOPLEFT', Castbar, 'TOPLEFT')
 	divider:SetPoint('BOTTOMLEFT', Castbar, 'BOTTOMLEFT')
 	divider:SetWidth(px)
+
+	-- Marker: left of the health box, centred on it by a floored offset.
+	local marker = self.RaidTargetIndicator
+	local markerSize = Snap(self, MARKER_SIZE)
+	local boxHeight = healthHeight + 2 * px
+	marker:ClearAllPoints()
+	marker:SetSize(markerSize, markerSize)
+	marker:SetPoint('TOPRIGHT', bars, 'TOPLEFT', -MARKER_GAP * px,
+		math.floor((markerSize - boxHeight) / 2 / px) * px)
 
 	local auras = self.DebuffContainer
 	auras:ClearAllPoints()
@@ -272,6 +302,13 @@ local function Style(self)
 	Castbar.Time = time
 
 	ns.unitframes.ApplyCastColors(Castbar)
+
+	-- Target marker, on the plate itself so friendly plates keep it.
+	local marker = self:CreateTexture(nil, 'OVERLAY')
+	marker:SetTexture([[Interface\TargetingFrame\UI-RaidTargetingIcons]])
+	marker:Hide()
+	marker.Override = UpdateMarker
+	self.RaidTargetIndicator = marker
 
 	-- Your debuffs, 1px above the bar.
 	local auras = self:CreateAuras({
