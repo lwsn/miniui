@@ -101,6 +101,11 @@ Blizzard_GamepadActionBars ("Camelot").
 - Dev tools: `/mfonts` (font sampler), `/mtest` (unit frame colour grid; uses
   the real `Layout` and colour functions), `/mtip` (the last unit tooltip's
   lines as Blizzard made them, markup escaped).
+- Lua errors: BugGrabber saves them to
+  `../../../WTF/Account/MINIMIZED/SavedVariables/!BugGrabber.lua` (message,
+  stack, locals, time, count). Saved variables are written on reload or
+  logout, so the file has errors up to the last `/rl`. Read it when asked to
+  "check bugsack".
 - Load order lives in `miniui.toc`. Modules share state through `ns` (for
   example `ns.actionbar`, `ns.minimap`, `ns.layout`, `ns.colors`).
   Frames that follow a protected bar without anchoring to it register in

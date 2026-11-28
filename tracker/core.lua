@@ -915,7 +915,12 @@ end
 
 -- Opens a quest on the world map. Selecting it and opening the map directly
 -- (SylingTracker's approach) keeps our taint out of Blizzard's quest map code.
+-- Opening the map is protected in combat, so it's refused there.
 function T.OpenQuest(questID)
+	if InCombatLockdown() then
+		UIErrorsFrame:AddMessage(ERR_NOT_IN_COMBAT, 1, 0.1, 0.1)
+		return
+	end
 	if C_Map.OpenWorldMap then
 		local mapID = GetQuestUiMapID and GetQuestUiMapID(questID)
 		if not mapID or mapID == 0 then

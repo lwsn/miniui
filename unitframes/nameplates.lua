@@ -247,6 +247,7 @@ local function Style(self)
 	-- Edges above the bar and its text.
 	local border = CreateFrame('Frame', nil, bars)
 	border:SetAllPoints()
+	self.EdgeLayer = border
 	border:SetFrameLevel(Health:GetFrameLevel() + 2)
 	self.Edges = CreateEdges(border, 'OVERLAY', 0)
 
@@ -265,9 +266,11 @@ local function Style(self)
 	name:SetPoint('RIGHT', hp, 'LEFT', -6, 0) -- up to the health text
 	self:Tag(hp, '[miniui:health]')
 
-	-- Your DoTs' remaining damage (dotprediction.lua), under the text.
+	-- Your DoTs' remaining damage (dotprediction.lua), under the text and
+	-- edges.
 	ns.unitframes.AddDoTPrediction(self)
 	ns.unitframes.LiftText(Health)
+	self.DoTPrediction.above = { self.EdgeLayer }
 
 	-- Cast bar and its box. The icon, edges and divider sit on a frame above
 	-- the bar, parented to it so they show and hide with the cast.

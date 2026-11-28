@@ -16,9 +16,11 @@ local oUF = ns.oUF
 -- is clipped instead of compared.
 --
 -- Sub-widget: self.DoTPrediction, a StatusBar laid over the health bar,
--- inside a clipping frame. ns.unitframes.AddDoTPrediction builds it.
+-- which clips it. ns.unitframes.AddDoTPrediction builds it.
 --
 -- Options:
+--   .above       frames to keep drawn above the bar (edges outside the
+--                health bar). Their levels are set when it shows.
 --   .PostUpdate(element, unit, damage)
 
 local frames = {} -- frames with the element enabled
@@ -40,6 +42,12 @@ local function Update(self, event, unit)
 		element:SetMinMaxValues(0, UnitHealthMax(unit))
 		element:SetValue(damage)
 		element:Show()
+		if element.above then
+			local level = element:GetFrameLevel()
+			for i, frame in ipairs(element.above) do
+				frame:SetFrameLevel(level + i)
+			end
+		end
 	else
 		element:Hide()
 	end
@@ -94,17 +102,15 @@ local COLOR = { 0, 0, 0, 0.45 } -- darkens whatever the fill's colour is, like t
 
 -- Builds self.DoTPrediction over self.Health. Mirrored frames fill right to
 -- left, so their fill ends at its left edge and the marker grows rightward.
--- The clipping frame is a child of the health bar; lift the bar's text
--- above it afterwards.
+-- A direct child of the health bar, which clips it: one frame deep, so text
+-- lifted with LiftText (two deep) stays above it even after the client
+-- re-levels a nameplate's frames.
 function ns.unitframes.AddDoTPrediction(self)
 	local Health = self.Health
 	local fill = Health:GetStatusBarTexture()
+	Health:SetClipsChildren(true)
 
-	local clip = CreateFrame('Frame', nil, Health)
-	clip:SetAllPoints(Health)
-	clip:SetClipsChildren(true)
-
-	local bar = CreateFrame('StatusBar', nil, clip)
+	local bar = CreateFrame('StatusBar', nil, Health)
 	bar:SetStatusBarTexture(TEXTURE)
 	bar:SetStatusBarColor(unpack(COLOR))
 	bar:SetPoint('TOP', Health, 'TOP')

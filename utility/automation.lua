@@ -24,8 +24,14 @@ local function Print(message)
 	print('|cff9a9a9aminiui:|r ' .. message)
 end
 
+-- Gold, silver and copper with coin icons. The global GetCoinTextureString
+-- moved to C_CurrencyInfo in 12.0.
+local CoinString = GetMoneyString
+	or (C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString)
+	or GetCoinTextureString
+
 local function Money(copper)
-	return GetCoinTextureString and GetCoinTextureString(copper) or tostring(copper)
+	return CoinString and CoinString(copper) or tostring(copper)
 end
 
 -- Bag item quality and sell value, old and new container APIs.

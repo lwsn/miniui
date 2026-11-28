@@ -39,6 +39,7 @@ utility\tooltips.lua
 utility\tooltiplines.lua
 utility\questrewards.lua
 utility\windows.lua
+utility\waypoint.lua
 utility\fader.lua
 
 dev\fontsampler.lua

@@ -391,8 +391,14 @@ local HEAL_COLOR = { 0.30, 0.48, 0.15 } -- a lighter take on full health's green
 local ABSORB_COLOR = { 0.45, 0.52, 0.60 } -- muted steel blue
 local OVER_ABSORB_COLOR = { 0.75, 0.82, 0.90 } -- end marker: the shield, lightened
 
+-- Two frames deep: when the client re-levels a nameplate's frames (each to
+-- its parent's + 1), depth decides the order, and the prediction bars are
+-- one deep.
 local function LiftText(bar)
-	local layer = CreateFrame('Frame', nil, bar)
+	local holder = CreateFrame('Frame', nil, bar)
+	holder:SetAllPoints()
+	holder:SetFrameLevel(bar:GetFrameLevel() + 2)
+	local layer = CreateFrame('Frame', nil, holder)
 	layer:SetAllPoints()
 	layer:SetFrameLevel(bar:GetFrameLevel() + 3)
 	for _, region in ipairs({ bar:GetRegions() }) do
@@ -400,6 +406,7 @@ local function LiftText(bar)
 			region:SetParent(layer)
 		end
 	end
+	return layer
 end
 
 local function AddPredictions(self)
@@ -470,10 +477,31 @@ local function OnLeave(self)
 	GameTooltip:FadeOut()
 end
 
+-- Group headers can spawn frames mid-fight, when registering clicks is
+-- protected; those wait for the fight to end (left click works meanwhile).
+local pendingClicks = {}
+local clicksWaiter = CreateFrame('Frame')
+clicksWaiter:SetScript('OnEvent', function(self)
+	for frame in pairs(pendingClicks) do
+		frame:RegisterForClicks('AnyUp')
+	end
+	wipe(pendingClicks)
+	self:UnregisterEvent('PLAYER_REGEN_ENABLED')
+end)
+
+local function RegisterClicks(frame)
+	if InCombatLockdown() then
+		pendingClicks[frame] = true
+		clicksWaiter:RegisterEvent('PLAYER_REGEN_ENABLED')
+	else
+		frame:RegisterForClicks('AnyUp')
+	end
+end
+
 local function Style(self, unit)
 	self.mirrored = IsMirrored(unit)
 
-	self:RegisterForClicks('AnyUp')
+	RegisterClicks(self)
 	self:SetScript('OnEnter', OnEnter)
 	self:SetScript('OnLeave', OnLeave)
 

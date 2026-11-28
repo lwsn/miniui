@@ -9,16 +9,21 @@ local C = T.COLORS
 -- since the tracker cuts off at its max height, what's far away drops off.
 --
 -- Titles get a short prefix in the style of Kaliel's Tracker: quest level
--- (only below max level) and tags, e.g. [62 d!] for a daily dungeon quest.
+-- (only below max level) and tags, e.g. [62d!] for a daily dungeon quest,
+-- [58+] for an elite (group) one. Prefix and title take the quest log's
+-- difficulty colour, unsoftened: outlined text on the world doesn't need
+-- the unit frames' contrast tuning. Zone headers count
+-- the zone's quests: (complete/tracked/total).
 -- Auto quest pop-ups ("Click to complete") come first.
 
 local GROUP_SPACING = 3 -- zone header to its first quest
 local GROUP_OFFSET = 0 -- zone headers sit at the module's left edge
-local PREFIX = '|cffb4b4b4[%s]|r '
+local PREFIX = '[%s] '
+local HOVER_LIGHTEN = 0.3 -- hovered titles mix toward white
 local CHECK = CreateAtlasMarkup('ui-questtracker-tracker-check', 14, 14)
 
 local TAGS = {
-	[Enum.QuestTag.Group] = 'g',
+	[Enum.QuestTag.Group] = '+', -- elite
 	[Enum.QuestTag.Dungeon] = 'd',
 	[Enum.QuestTag.Heroic] = 'hc',
 	[Enum.QuestTag.Raid] = 'r',
@@ -51,21 +56,35 @@ local function IsBelowMaxLevel()
 	return max and UnitLevel('player') < max
 end
 
+local function QuestLevel(info)
+	local level = (info.difficultyLevel and info.difficultyLevel > 0) and info.difficultyLevel or info.level
+	return level and level > 0 and level or nil
+end
+
+-- Title colours by Blizzard's difficulty colour, each with a lighter hover
+-- colour.
+local titleColors = {}
+
+local function TitleColor(info)
+	local level = QuestLevel(info)
+	local c = level and GetQuestDifficultyColor and GetQuestDifficultyColor(level)
+	if not c then return end
+	if not titleColors[c] then
+		local r, g, b, t = c.r, c.g, c.b, HOVER_LIGHTEN
+		titleColors[c] = { r, g, b, reverse = { r + (1 - r) * t, g + (1 - g) * t, b + (1 - b) * t } }
+	end
+	return titleColors[c]
+end
+
 local function Prefix(questID, info)
 	local parts = ''
-	if IsBelowMaxLevel() then
-		local level = (info.difficultyLevel and info.difficultyLevel > 0) and info.difficultyLevel or info.level
-		if level and level > 0 then
-			parts = tostring(level)
-		end
+	if IsBelowMaxLevel() and QuestLevel(info) then
+		parts = tostring(QuestLevel(info))
 	end
 	local tag = ''
 	local tagInfo = C_QuestLog.GetQuestTagInfo(questID)
 	if tagInfo and TAGS[tagInfo.tagID] then
 		tag = TAGS[tagInfo.tagID]
-		if tagInfo.tagID == Enum.QuestTag.Group and info.suggestedGroup and info.suggestedGroup > 0 then
-			tag = tag .. info.suggestedGroup
-		end
 	end
 	if C_QuestLog.IsAccountQuest and C_QuestLog.IsAccountQuest(questID) and tag ~= 'a' then
 		tag = '•' .. tag
@@ -76,9 +95,7 @@ local function Prefix(questID, info)
 		or (Enum.QuestFrequency.ResetByScheduler and info.frequency == Enum.QuestFrequency.ResetByScheduler) then
 		tag = tag .. '!!'
 	end
-	if tag ~= '' then
-		parts = parts ~= '' and (parts .. ' ' .. tag) or tag
-	end
+	parts = parts .. tag
 	return parts ~= '' and PREFIX:format(parts) or ''
 end
 
@@ -95,9 +112,11 @@ local function CurrentZoneName()
 	return info and info.name
 end
 
--- Groups of { name, distance, quests = { { questID, info, distance } } }, sorted.
+-- Groups of { name, distance, quests = { { questID, info, distance } },
+-- complete, total }, sorted. Only zones with a tracked quest; complete and
+-- total count all the zone's quests, tracked or not.
 local function Collect()
-	local groups, byName = {}, {}
+	local groups, counts = {}, {}
 	local header = MISCELLANEOUS or ''
 	local numEntries = C_QuestLog.GetNumQuestLogEntries()
 	for i = 1, numEntries do
@@ -105,17 +124,25 @@ local function Collect()
 		if info then
 			if info.isHeader then
 				header = info.title
-			elseif ShouldDisplay(info) and C_QuestLog.GetQuestWatchType(info.questID) ~= nil then
-				local group = byName[header]
+			elseif ShouldDisplay(info) then
+				local group = counts[header]
 				if not group then
-					group = { name = header, distance = math.huge, quests = {} }
-					byName[header] = group
-					tinsert(groups, group)
+					group = { name = header, distance = math.huge, quests = {}, complete = 0, total = 0 }
+					counts[header] = group
 				end
-				local distance = T.QuestDistance(info.questID)
-				tinsert(group.quests, { questID = info.questID, info = info, logIndex = i, distance = distance })
-				if distance < group.distance then
-					group.distance = distance
+				group.total = group.total + 1
+				if C_QuestLog.IsComplete(info.questID) then
+					group.complete = group.complete + 1
+				end
+				if C_QuestLog.GetQuestWatchType(info.questID) ~= nil then
+					if #group.quests == 0 then
+						tinsert(groups, group)
+					end
+					local distance = T.QuestDistance(info.questID)
+					tinsert(group.quests, { questID = info.questID, info = info, logIndex = i, distance = distance })
+					if distance < group.distance then
+						group.distance = distance
+					end
 				end
 			end
 		end
@@ -193,7 +220,7 @@ local function AddQuest(entry, playerMoney)
 
 	-- Ready to turn in: a check after the title instead of a line saying so.
 	local check = isComplete and (' ' .. CHECK) or ''
-	block:SetHeader(Prefix(questID, info) .. (info.title or '') .. check)
+	block:SetHeader(Prefix(questID, info) .. (info.title or '') .. check, TitleColor(info))
 
 	if isComplete then
 		if info.isAutoComplete then
@@ -239,10 +266,7 @@ local function AddGroup(group)
 	block.isGroup = true
 	block.groupName = group.name
 	block:SetToggle(collapsed)
-	local text = group.name
-	if collapsed then
-		text = ('%s (%d)'):format(text, #group.quests)
-	end
+	local text = ('%s (%d/%d/%d)'):format(group.name, group.complete, #group.quests, group.total)
 	block:SetHeader(text, C.Group, 'group')
 	block.spacingBelow = not collapsed and GROUP_SPACING or nil
 	return module:LayoutBlock(block), collapsed
