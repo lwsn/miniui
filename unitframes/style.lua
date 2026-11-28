@@ -256,6 +256,40 @@ local function Layout(self)
 
 	ApplyCastColors(Castbar)
 
+	-- Additional power (a druid's mana in cat and bear form): the top half of
+	-- the cast bar's strip, the whole width, no text, below the cast bar so a
+	-- cast covers it. oUF
+	-- enables it on the player only, and shows it only while the main power
+	-- isn't mana.
+	local alt = CreateBar(self)
+	alt:SetFrameLevel(Power:GetFrameLevel() + 1)
+	Point(self, alt, 'TOPLEFT', self, 'BOTTOMLEFT', pad, 0)
+	Point(self, alt, 'TOPRIGHT', self, 'BOTTOMRIGHT', -pad, 0)
+	alt:SetHeight(math.max(1, math.floor(Castbar:GetHeight() / pad / 2)) * pad)
+	alt:Hide()
+
+	-- Outer sides and bottom; the frame's bottom border is the top edge.
+	local function AltEdge(point1, rel1, relPoint1, x1, y1, point2, rel2, relPoint2, x2, y2)
+		local edge = alt:CreateTexture(nil, 'BACKGROUND', nil, -8)
+		Point(self, edge, point1, rel1, relPoint1, x1, y1)
+		Point(self, edge, point2, rel2, relPoint2, x2, y2)
+		edge:SetColorTexture(0, 0, 0, 0.8)
+	end
+	AltEdge('TOPLEFT', self, 'BOTTOMLEFT', 0, 0, 'BOTTOMRIGHT', alt, 'BOTTOMLEFT', 0, -pad)
+	AltEdge('TOPLEFT', alt, 'BOTTOMLEFT', 0, 0, 'BOTTOMRIGHT', alt, 'BOTTOMRIGHT', pad, -pad)
+	AltEdge('TOPLEFT', alt, 'TOPRIGHT', 0, 0, 'BOTTOMRIGHT', alt, 'BOTTOMRIGHT', pad, 0)
+
+	local mana = oUF.colors.power.MANA
+	alt:SetStatusBarColor(mana:GetRGB())
+	ApplyPowerColors(alt, mana:GetRGB())
+	alt.frequentUpdates = true
+	-- Classes and main powers that show it. oUF's default comes from
+	-- Blizzard's table; only druids have it in this game.
+	alt.displayPairs = {
+		DRUID = { [Enum.PowerType.Rage] = true, [Enum.PowerType.Energy] = true },
+	}
+	self.AdditionalPower = alt
+
 	-- Text
 	local name = CreateText(Health, 13, 'semibold')
 	Point(self, name, 'LEFT', 4, 0)
@@ -326,6 +360,27 @@ local function LayoutParty(self)
 
 	-- Out of range members fade.
 	self.Range = { insideAlpha = 1, outsideAlpha = 0.5 }
+end
+
+-- Target of target: a vertical health bar as wide as the power bar is tall
+-- and as tall as the health bar, inside a 1px border, no text. Top-aligned
+-- with the target frame, so the two health bars line up.
+local function LayoutTargetTarget(self)
+	local pad = Pixels(self, PADDING)
+	local healthHeight = Snap(self, HEALTH_HEIGHT)
+	local powerHeight = Snap(self, POWER_HEIGHT)
+	self:SetSize(powerHeight + 2 * pad, healthHeight + 2 * pad)
+
+	local backdrop = self:CreateTexture(nil, 'BACKGROUND')
+	backdrop:SetAllPoints()
+	backdrop:SetColorTexture(0, 0, 0, 0.8)
+
+	local Health = CreateBar(self)
+	Health:SetPoint('TOPLEFT', pad, -pad)
+	Health:SetPoint('BOTTOMRIGHT', -pad, pad)
+	Health:SetOrientation('VERTICAL') -- fills bottom to top
+	Health:SetReverseFill(false)
+	self.Health = Health
 end
 
 -- Predictions, both oUF sub-widgets resolved by the client (secret-safe):
@@ -423,10 +478,27 @@ local function Style(self, unit)
 	self:SetScript('OnLeave', OnLeave)
 
 	local party = unit == 'party'
+	local tot = unit == 'targettarget'
 	if party then
 		LayoutParty(self)
+	elseif tot then
+		LayoutTargetTarget(self)
 	else
 		Layout(self)
+	end
+
+	self.Health.UpdateColor = UpdateHealthColor
+	-- Flat hostile/neutral colours.
+	self.Health.colorReaction = unit == 'target' or tot
+
+	if tot then
+		return
+	end
+
+	-- Your DoTs' remaining damage (dotprediction.lua), before the bar's text
+	-- is lifted above the prediction bars.
+	if unit == 'target' then
+		ns.unitframes.AddDoTPrediction(self)
 	end
 	AddPredictions(self)
 
@@ -435,9 +507,6 @@ local function Style(self, unit)
 	self.Power.colorTapping = true
 	self.Power.colorPower = true
 	self.Power.PostUpdateColor = PostUpdatePowerColor
-
-	self.Health.UpdateColor = UpdateHealthColor
-	self.Health.colorReaction = unit == 'target' -- flat hostile/neutral colours
 
 	self:Tag(self.NameText, ('[miniui:namecolor][miniui:name(%d)]'):format(party and 16 or 22))
 	self:Tag(self.Health.Text, '[miniui:health]')
@@ -502,4 +571,5 @@ ns.unitframes = {
 	ApplyCastColors = ApplyCastColors,
 	ApplyHealthColors = ApplyHealthColors,
 	ApplyPowerColors = ApplyPowerColors,
+	LiftText = LiftText, -- nameplates
 }

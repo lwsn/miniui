@@ -45,20 +45,36 @@ end
 -- transparent (not hidden: tooltip code re-shows and recolours them on every
 -- SetOwner). The tooltip fade animates the NineSlice's alpha, so the backdrop
 -- fades with it instead of lingering at full opacity until the tooltip hides.
+--
+-- Pieces can be made after login (the centre, inset a few pixels, showed
+-- through our body), so they're made transparent again whenever the layout
+-- is applied or the tooltip shows. Our own textures are left alone.
+local ours = {} -- our textures on NineSlice frames
+
+local function HidePieces(nineSlice)
+	for _, region in ipairs({ nineSlice:GetRegions() }) do
+		if not ours[region] then
+			region:SetAlpha(0)
+		end
+	end
+end
+
 local function Skin(tooltip)
 	if not tooltip or tooltip.miniuiSkinned then return end
 	tooltip.miniuiSkinned = true
 
 	local holder = tooltip.NineSlice or tooltip
 	if tooltip.NineSlice then
-		for _, region in ipairs({ tooltip.NineSlice:GetRegions() }) do
-			region:SetAlpha(0)
-		end
+		local nineSlice = tooltip.NineSlice
+		HidePieces(nineSlice)
+		nineSlice.miniuiSkinned = true
+		tooltip:HookScript('OnShow', function() HidePieces(nineSlice) end)
 	end
 
 	local px = ns.Pixels(tooltip, 1)
 
 	local body = holder:CreateTexture(nil, 'BACKGROUND', nil, -7)
+	ours[body] = true
 	body:SetPoint('TOPLEFT', px, -px)
 	body:SetPoint('BOTTOMRIGHT', -px, px)
 	body:SetColorTexture(unpack(BODY))
@@ -67,6 +83,7 @@ local function Skin(tooltip)
 	local function Edge()
 		local edge = holder:CreateTexture(nil, 'BACKGROUND', nil, -8)
 		edge:SetColorTexture(0, 0, 0, 1)
+		ours[edge] = true
 		return edge
 	end
 	local top = Edge()
@@ -168,6 +185,13 @@ loader:RegisterEvent('PLAYER_LOGIN')
 loader:SetScript('OnEvent', function()
 	for _, name in ipairs(TOOLTIPS) do
 		Skin(_G[name])
+	end
+	if NineSliceUtil and NineSliceUtil.ApplyLayout then
+		hooksecurefunc(NineSliceUtil, 'ApplyLayout', function(container)
+			if container and container.miniuiSkinned then
+				HidePieces(container)
+			end
+		end)
 	end
 	SkinHealthBar()
 	if GameTooltipStatusBar then

@@ -265,6 +265,10 @@ local function Style(self)
 	name:SetPoint('RIGHT', hp, 'LEFT', -6, 0) -- up to the health text
 	self:Tag(hp, '[miniui:health]')
 
+	-- Your DoTs' remaining damage (dotprediction.lua), under the text.
+	ns.unitframes.AddDoTPrediction(self)
+	ns.unitframes.LiftText(Health)
+
 	-- Cast bar and its box. The icon, edges and divider sit on a frame above
 	-- the bar, parented to it so they show and hide with the cast.
 	local Castbar = ns.unitframes.CreateBar(bars)

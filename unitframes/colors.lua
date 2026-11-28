@@ -243,12 +243,14 @@ local CLASSIFICATION = {
 }
 
 -- '60', '60+', '61r+', '??b', coloured by difficulty (see DifficultyKey).
--- Fair (yellow) units get no colour markup, so the text keeps the power text
--- colour set by ApplyPowerColors and blends into the bar.
-oUF.Tags.Methods['miniui:level'] = function(unit)
+-- Fair (yellow) units are coloured only with colorFair; the unit frames leave
+-- them uncoloured so the text keeps the power text colour set by
+-- ApplyPowerColors and blends into the bar. A secret level comes back as is,
+-- uncoloured.
+function colors.LevelText(unit, colorFair)
 	local level = UnitEffectiveLevel(unit)
 	if not Known(level) then
-		return level -- shown as is, uncoloured
+		return level
 	end
 
 	local suffix = ''
@@ -262,10 +264,14 @@ oUF.Tags.Methods['miniui:level'] = function(unit)
 
 	local text = (level > 0 and level or '??') .. suffix
 	local key = colors.DifficultyKey(unit)
-	local hex = key ~= 'difficult' and colors.DifficultyHex(key)
+	local hex = (colorFair or key ~= 'difficult') and colors.DifficultyHex(key)
 	if not hex then
 		return text
 	end
 	return hex .. text .. '|r'
+end
+
+oUF.Tags.Methods['miniui:level'] = function(unit)
+	return colors.LevelText(unit)
 end
 oUF.Tags.Events['miniui:level'] = 'UNIT_LEVEL PLAYER_LEVEL_UP UNIT_CLASSIFICATION_CHANGED UNIT_FACTION'

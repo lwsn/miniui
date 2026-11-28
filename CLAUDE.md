@@ -99,7 +99,8 @@ Blizzard_GamepadActionBars ("Camelot").
   restart is needed. A brand-new media file (font, texture) may still need a
   restart.
 - Dev tools: `/mfonts` (font sampler), `/mtest` (unit frame colour grid; uses
-  the real `Layout` and colour functions).
+  the real `Layout` and colour functions), `/mtip` (the last unit tooltip's
+  lines as Blizzard made them, markup escaped).
 - Load order lives in `miniui.toc`. Modules share state through `ns` (for
   example `ns.actionbar`, `ns.minimap`, `ns.layout`, `ns.colors`).
   Frames that follow a protected bar without anchoring to it register in

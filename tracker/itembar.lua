@@ -4,7 +4,7 @@ local T = ns.tracker
 -- Quest items on a bar of their own (SylingTracker's item bar), closest
 -- quest first, so the top button is always the item you most likely want
 -- (Kaliel's Tracker's "active button"). It has a key binding: "Closest quest
--- item" under miniui in the key bindings (Bindings.xml).
+-- item" in the key bindings, in a miniui section of its own (Bindings.xml).
 --
 -- A vertical column just right of the tracker's top, buttons styled like the
 -- action bars and sharing their 1px border. Using a quest item is protected,
@@ -21,7 +21,6 @@ local GAP = 6 -- UI units between the bar and the tracker
 local RANGE_INTERVAL = 0.2
 local OUT_OF_RANGE = { 1, 0.3, 0.3 } -- as the action bars
 
-BINDING_HEADER_MINIUI = 'miniui'
 _G['BINDING_NAME_CLICK miniuiQuestItem1:LeftButton'] = 'Closest quest item'
 
 local holder = CreateFrame('Frame', 'miniuiQuestItems', UIParent)

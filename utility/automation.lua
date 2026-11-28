@@ -4,6 +4,7 @@ local _, ns = ...
 --   * sell grey items and repair at merchants
 --   * loot everything at once when auto loot applies
 --   * accept, progress and turn in quests
+--   * open the flight map straight away at flight masters
 --   * maximum camera zoom distance
 --   * no drunken haze
 -- Holding shift when opening a merchant or quest NPC skips the automation
@@ -13,6 +14,8 @@ local C = C_Container or {}
 local GetContainerNumSlots = C.GetContainerNumSlots or GetContainerNumSlots
 local UseContainerItem = C.UseContainerItem or UseContainerItem
 local NUM_BAGS = NUM_BAG_SLOTS or 4
+
+local TAXI_ICON = 132057 -- the gossip option's flight icon (file ID)
 
 local SELL_INTERVAL = 0.15 -- seconds between sales; selling everything at once can be throttled
 local LOOT_INTERVAL = 0.3 -- seconds between bulk loot attempts
@@ -153,8 +156,19 @@ end
 
 -- Quests --------------------------------------------------------------------------
 
+-- The flight master's "Show me where I can fly" option, if any.
+local function TaxiOption(G)
+	for _, option in ipairs(G.GetOptions() or {}) do
+		local icon = option.icon
+		if icon == TAXI_ICON or (type(icon) == 'string' and icon:lower():find('taxi')) then
+			return option
+		end
+	end
+end
+
 -- Gossip NPCs: turn in finished quests first, then pick up new ones (skipping
--- low-level trivial ones).
+-- low-level trivial ones). With no quest to take, a flight master opens the
+-- flight map.
 local function OnGossip()
 	local G = C_GossipInfo
 	if not G then return end
@@ -169,6 +183,10 @@ local function OnGossip()
 			G.SelectAvailableQuest(quest.questID)
 			return
 		end
+	end
+	local taxi = TaxiOption(G)
+	if taxi and taxi.gossipOptionID then
+		G.SelectOption(taxi.gossipOptionID)
 	end
 end
 

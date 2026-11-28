@@ -5,7 +5,7 @@
 Built from the player/target style (`unitframes/style.lua`).
 
 - [ ] Pet
-- [ ] Target of target
+- [x] Target of target
 - [ ] Focus (and focus target?)
 - [ ] Party
 - [ ] Raid

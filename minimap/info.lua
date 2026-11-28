@@ -1,9 +1,14 @@
 local _, ns = ...
 
 -- Text over the minimap: zone name top centre, clock (HH:MM, local time)
--- bottom left, player coordinates bottom right. Outlined, since it's drawn
--- over the map. Same size as the tracking bar text. A small envelope icon in
--- the top right corner shows while there's unread mail.
+-- bottom left, durability bottom centre, player coordinates bottom right.
+-- Outlined, since it's drawn over the map. Same size as the tracking bar
+-- text. A small envelope icon in the top right corner shows while there's
+-- unread mail.
+--
+-- Durability is the most worn equipped item's, in %: white when fine,
+-- through yellow to orange at 20%, red once anything is broken. Hovering it
+-- lists every slot.
 
 local TEXT_SIZE = 12 -- matches the XP bar
 local INSET = 4 -- UI units from the map's edges
@@ -22,6 +27,24 @@ local ZONE_COLORS = {
 	contested = { 1, 0.7, 0 },
 }
 local ZONE_DEFAULT = { 1, 0.9, 0.7 }
+
+-- Durability colour stops, highest % first; between two, the colour blends.
+local DURABILITY_STOPS = {
+	{ 100, { 1, 1, 1 } },
+	{ 50, { 1, 0.85, 0.2 } },
+	{ 20, { 1, 0.5, 0.1 } },
+}
+local DURABILITY_BROKEN = { 1, 0.15, 0.15 }
+
+-- Slots that can have durability, in paper doll order, with their names.
+local DURABILITY_SLOTS = {
+	{ INVSLOT_HEAD, HEADSLOT }, { INVSLOT_SHOULDER, SHOULDERSLOT },
+	{ INVSLOT_CHEST, CHESTSLOT }, { INVSLOT_WRIST, WRISTSLOT },
+	{ INVSLOT_HAND, HANDSSLOT }, { INVSLOT_WAIST, WAISTSLOT },
+	{ INVSLOT_LEGS, LEGSSLOT }, { INVSLOT_FEET, FEETSLOT },
+	{ INVSLOT_MAINHAND, MAINHANDSLOT }, { INVSLOT_OFFHAND, SECONDARYHANDSLOT },
+	{ INVSLOT_RANGED, RANGEDSLOT },
+}
 
 -- Above the map, inside the holder.
 local overlay = CreateFrame('Frame', nil, ns.minimap)
@@ -43,6 +66,14 @@ clock:SetPoint('BOTTOMLEFT', INSET, INSET)
 
 local coords = Text()
 coords:SetPoint('BOTTOMRIGHT', -INSET, INSET)
+
+local durability = Text()
+durability:SetPoint('BOTTOM', 0, INSET)
+
+-- Takes the mouse over the text only, so the map around it stays clickable.
+local durabilityHover = CreateFrame('Frame', nil, overlay)
+durabilityHover:SetAllPoints(durability)
+durabilityHover:EnableMouse(true)
 
 -- Mail: icon in a 1px black border, 1px in from the map's top right corner.
 -- Hover lists the latest senders, like Blizzard's mail icon.
@@ -111,6 +142,68 @@ local function UpdateCoords()
 	coords:SetText('')
 end
 
+local function DurabilityColor(percent)
+	for i = 1, #DURABILITY_STOPS - 1 do
+		local high, low = DURABILITY_STOPS[i], DURABILITY_STOPS[i + 1]
+		if percent >= low[1] then
+			local t = (percent - low[1]) / (high[1] - low[1])
+			local a, b = low[2], high[2]
+			return a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t
+		end
+	end
+	return unpack(DURABILITY_STOPS[#DURABILITY_STOPS][2])
+end
+
+local function SlotColor(current, maximum)
+	if current == 0 then
+		return unpack(DURABILITY_BROKEN)
+	end
+	return DurabilityColor(math.floor(current / maximum * 100))
+end
+
+durabilityHover:SetScript('OnEnter', function(self)
+	GameTooltip:SetOwner(self, 'ANCHOR_TOP')
+	GameTooltip:SetText(DURABILITY or 'Durability')
+	for _, slot in ipairs(DURABILITY_SLOTS) do
+		local current, maximum
+		if slot[1] then -- the ranged slot constant may be missing
+			current, maximum = GetInventoryItemDurability(slot[1])
+		end
+		if current and maximum and maximum > 0 then
+			local r, g, b = SlotColor(current, maximum)
+			GameTooltip:AddDoubleLine(slot[2], string.format('%d%%', math.floor(current / maximum * 100)), 1, 1, 1, r, g, b)
+		end
+	end
+	GameTooltip:Show()
+end)
+durabilityHover:SetScript('OnLeave', GameTooltip_Hide)
+
+-- Blank when nothing equipped has durability.
+local function UpdateDurability()
+	local lowest, broken
+	for slot = INVSLOT_FIRST_EQUIPPED, INVSLOT_LAST_EQUIPPED do
+		local current, maximum = GetInventoryItemDurability(slot)
+		if current and maximum and maximum > 0 then
+			lowest = math.min(lowest or 1, current / maximum)
+			broken = broken or current == 0
+		end
+	end
+	if not lowest then
+		durability:SetText('')
+		return
+	end
+	local percent = math.floor(lowest * 100)
+	durability:SetFormattedText('%d%%', percent)
+	if GameTooltip:IsOwned(durabilityHover) then
+		durabilityHover:GetScript('OnEnter')(durabilityHover)
+	end
+	if broken then
+		durability:SetTextColor(unpack(DURABILITY_BROKEN))
+	else
+		durability:SetTextColor(DurabilityColor(percent))
+	end
+end
+
 local sinceCoords, sinceClock = COORDS_INTERVAL, CLOCK_INTERVAL
 overlay:SetScript('OnUpdate', function(_, elapsed)
 	sinceCoords = sinceCoords + elapsed
@@ -131,11 +224,16 @@ overlay:RegisterEvent('ZONE_CHANGED')
 overlay:RegisterEvent('ZONE_CHANGED_INDOORS')
 overlay:RegisterEvent('ZONE_CHANGED_NEW_AREA')
 overlay:RegisterEvent('UPDATE_PENDING_MAIL')
+overlay:RegisterEvent('UPDATE_INVENTORY_DURABILITY')
+overlay:RegisterEvent('PLAYER_EQUIPMENT_CHANGED')
 overlay:RegisterEvent('UI_SCALE_CHANGED')
 overlay:RegisterEvent('DISPLAY_SIZE_CHANGED')
 overlay:SetScript('OnEvent', function(_, event)
 	if event == 'UPDATE_PENDING_MAIL' then
 		UpdateMail()
+		return
+	elseif event == 'UPDATE_INVENTORY_DURABILITY' or event == 'PLAYER_EQUIPMENT_CHANGED' then
+		UpdateDurability()
 		return
 	end
 	-- The map is re-parented into the holder at login; stay above it.
@@ -143,4 +241,5 @@ overlay:SetScript('OnEvent', function(_, event)
 	PlaceMail()
 	UpdateMail()
 	UpdateZone()
+	UpdateDurability()
 end)

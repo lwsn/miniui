@@ -6,13 +6,16 @@ local _, ns = ...
 -- that has nothing to show is hidden and the ones above drop down.
 --
 -- Same height and text as the unit frames' power bar, flat fill, centred
--- percentage without a % sign. Replaces Blizzard's tracking bars.
+-- percentage without a % sign. Replaces Blizzard's tracking bars. The XP bar
+-- also shows rested XP and the XP waiting in completed quests as segments
+-- past the fill.
 
 local HEIGHT = 16 -- UI units; matches the unit frame power bar
 local TEXT_SIZE = 12 -- matches the power text
 
 local XP_COLOR = { 0.45, 0.28, 0.62 } -- muted purple
 local RESTED_SHADE = 0.6 -- rested segment brightness relative to the fill
+local QUEST_ALPHA = 0.35 -- quest XP segment: the fill colour, faded
 local REP_FALLBACK = { 0.30, 0.45, 0.20 } -- when the standing has no colour
 -- Standing colours replacing Blizzard's, by reaction; the rest stay Blizzard's.
 local REP_COLORS = {
@@ -84,6 +87,7 @@ local function SetColor(frame, r, g, b)
 	local shade, tint = ns.colors.BG_SHADE, ns.colors.TEXT_TINT
 	frame.bar:SetStatusBarColor(r, g, b)
 	frame.extra:SetStatusBarColor(r * RESTED_SHADE, g * RESTED_SHADE, b * RESTED_SHADE)
+	if frame.quest then frame.quest:SetStatusBarColor(r, g, b, QUEST_ALPHA) end
 	frame.bg:SetVertexColor(r * shade, g * shade, b * shade)
 	local tr, tg, tb = r + (1 - r) * tint, g + (1 - g) * tint, b + (1 - b) * tint
 	frame.text:SetTextColor(tr, tg, tb)
@@ -130,12 +134,34 @@ experience.left:SetPoint('LEFT', 4, 0)
 experience.right = ns.CreateText(experience.bar, TEXT_SIZE, 'semibold')
 experience.right:SetPoint('RIGHT', -4, 0)
 
+-- XP from tracked quests ready to turn in, as a segment from the fill to where the
+-- bar would be after handing them all in. Between the rested segment and the
+-- fill, so whichever of rested and quest XP reaches further shows past it.
+local quest = CreateFrame('StatusBar', nil, experience)
+quest:SetStatusBarTexture(ns.media.texture)
+quest:SetAllPoints(experience.extra)
+quest:SetFrameLevel(experience.extra:GetFrameLevel() + 1)
+experience.bar:SetFrameLevel(quest:GetFrameLevel() + 1)
+experience.quest = quest
 
 local function IsMaxLevel()
 	if IsPlayerAtEffectiveMaxLevel then
 		return IsPlayerAtEffectiveMaxLevel()
 	end
 	return UnitLevel('player') >= (GetMaxPlayerLevel and GetMaxPlayerLevel() or MAX_PLAYER_LEVEL or 60)
+end
+
+-- Total reward XP of the completed, tracked quests in the log.
+local function QuestXP()
+	local total = 0
+	for i = 1, C_QuestLog.GetNumQuestLogEntries() do
+		local info = C_QuestLog.GetInfo(i)
+		if info and not info.isHeader and info.questID and C_QuestLog.IsComplete(info.questID)
+			and C_QuestLog.GetQuestWatchType(info.questID) ~= nil then
+			total = total + (GetQuestLogRewardXP(info.questID) or 0)
+		end
+	end
+	return total
 end
 
 -- XP per hour since the last /mreset. Played time and XP gained are saved per
@@ -203,6 +229,8 @@ function experience:Refresh()
 	SetProgress(self, cur, max)
 	self.extra:SetMinMaxValues(0, max)
 	self.extra:SetValue(math.min(max, cur + exhaustion))
+	self.quest:SetMinMaxValues(0, max)
+	self.quest:SetValue(math.min(max, cur + QuestXP()))
 	-- Rested as a share of the whole level, in brackets after the progress.
 	local text = tostring(math.floor(cur / max * 100))
 	if exhaustion > 0 then
@@ -347,6 +375,7 @@ end
 local EVENTS = {
 	'PLAYER_XP_UPDATE', 'UPDATE_EXHAUSTION', 'PLAYER_LEVEL_UP', 'ENABLE_XP_GAIN', 'DISABLE_XP_GAIN',
 	'UPDATE_FACTION', 'MAJOR_FACTION_RENOWN_LEVEL_CHANGED', 'MAJOR_FACTION_UNLOCKED',
+	'QUEST_LOG_UPDATE', 'QUEST_TURNED_IN', 'QUEST_WATCH_LIST_CHANGED',
 	'PLAYER_ENTERING_WORLD', 'UI_SCALE_CHANGED', 'DISPLAY_SIZE_CHANGED',
 }
 
