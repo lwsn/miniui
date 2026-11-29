@@ -268,6 +268,9 @@ local function CreateButton(name, parent, binding, action)
 	button:SetScript('OnDragStart', OnDragStart)
 	button:SetScript('OnReceiveDrag', OnReceiveDrag)
 	button:HookScript('OnAttributeChanged', OnAttributeChanged)
+	-- A CheckButton checks itself on every click; when the action doesn't
+	-- go off, no event comes to uncheck it.
+	button:HookScript('PostClick', UpdateChecked)
 
 	ns.SkinButton(button)
 

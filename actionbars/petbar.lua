@@ -112,7 +112,7 @@ leave:SetAttribute('macrotext', '/leavevehicle')
 leave:RegisterForClicks('AnyUp')
 ns.SkinButton(leave)
 leave.icon:SetTexture(EXIT_ICON)
-leave.icon:SetTexCoord(0.15, 0.85, 0.15, 0.85)
+leave.icon:SetTexCoord(0.18, 0.82, 0.18, 0.82) -- round button art: keep the inside of its ring
 leave:SetScript('OnEnter', function(self)
 	GameTooltip_SetDefaultAnchor(GameTooltip, self)
 	GameTooltip:SetText(LEAVE_VEHICLE or 'Leave Vehicle', 1, 1, 1)

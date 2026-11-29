@@ -27,7 +27,8 @@ local HEALTH_HEIGHT = 16 -- UI units, edges excluded; the power bar's height
 local TEXT_SIZE = 12 -- the power bar's text size
 local CAST_HEIGHT = 10
 local CAST_TEXT_SIZE = 9
-local AURA_SIZE = 18
+local AURA_WIDTH = 32 -- UI units, before the target plate's enlargement
+local AURA_HEIGHT = 12
 local AURA_MAX = 6
 local MARKER_SIZE = 20 -- UI units
 local MARKER_GAP = 2 -- pixels between the marker and the bar
@@ -106,14 +107,13 @@ end
 
 -- Aura buttons ---------------------------------------------------------------------
 
--- The shared aura button leaves its edge as a 1px gap around the icon, which
--- flickers on a moving plate like the bars did. Here the icon fills the
--- button and drawn edges cover its outer pixel, above the elapsed-time bar and
--- below nothing that matters (timer and count sit well inside).
+-- The shared aura button's black edge flickers on a moving plate like the
+-- bars did. Drawn edges cover the outer pixel instead, above the elapsed-time
+-- bar and below nothing that matters (timer and count sit well inside). The
+-- coloured inner ring (debuff tint, dispel type) stays as on the target
+-- frame: the 1px between those edges and the icon.
 local function InitAuraButton(element, options, button)
 	ns.auras.InitButton(element, options, button)
-	button.Icon:ClearAllPoints()
-	button.Icon:SetAllPoints(button)
 
 	local border = CreateFrame('Frame', nil, button)
 	border:SetAllPoints()
@@ -227,7 +227,7 @@ local function Relayout(self)
 
 	local auras = self.DebuffContainer
 	auras:ClearAllPoints()
-	auras:SetSize(width, AURA_SIZE)
+	auras:SetSize(width, Snap(self, AURA_HEIGHT))
 	auras:SetPoint('BOTTOMLEFT', bars, 'TOPLEFT', 0, px)
 end
 
@@ -325,12 +325,14 @@ local function Style(self)
 		layoutLimit = Snap(self, WIDTH),
 	})
 	auras:AddGroup('HARMFUL|PLAYER', {
-		width = AURA_SIZE, -- square, unlike the strips elsewhere
-		height = AURA_SIZE,
+		width = Snap(self, AURA_WIDTH), -- whole pixels; the icon is cropped to fit
+		height = Snap(self, AURA_HEIGHT),
 		maxFrameCount = AURA_MAX,
 		disableMouse = true,
 		layout = { elementSpacing = px, lineSpacing = px },
 		sortDirection = AuraContainerSortDirection.Normal, -- shortest remaining first
+		edgeColor = ns.auras.DEBUFF_EDGE, -- the inner ring, as on the target frame
+		dispelBorder = true,
 		CreateButton = InitAuraButton,
 	})
 	self.DebuffContainer = auras
