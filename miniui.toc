@@ -5,7 +5,7 @@
 ## AllowLoadGameType: standard, camelot
 ## OptionalDeps: Clique, DoesItDie
 ## X-oUF: miniui_oUF
-## SavedVariablesPerCharacter: miniuiXPDB, miniuiChatDB, miniuiTrackerDB, miniuiMeterDB
+## SavedVariablesPerCharacter: miniuiXPDB, miniuiChatDB, miniuiTrackerDB, miniuiMeterDB, miniuiWaypointDB
 
 embeds\oUF\oUF.xml
 

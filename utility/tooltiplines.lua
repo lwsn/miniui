@@ -342,6 +342,8 @@ local function FitBottom(tooltip)
 	if not last then return end
 	local top, bottom = tooltip:GetTop(), tooltip:GetBottom()
 	local firstTop, lastBottom = Line(tooltip, 1):GetTop(), last:GetBottom()
+	-- A line with secret text has a secret rect (a unit name in combat).
+	if Secret(top) or Secret(bottom) or Secret(firstTop) or Secret(lastBottom) then return end
 	if not (top and bottom and firstTop and lastBottom) then return end
 	local excess = (lastBottom - bottom) - (top - firstTop)
 	if math.abs(excess) * tooltip:GetEffectiveScale() < 0.5 then return end

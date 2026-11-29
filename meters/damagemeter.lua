@@ -12,9 +12,14 @@ local _, ns = ...
 -- above the minimap (minimap/info.lua). Collapsed, only the title row shows,
 -- at the bottom.
 --
--- Title row: the meter type on the left, the fight and its duration on the
--- right. Left-click either to pick it; right-click anywhere collapses or
--- expands.
+-- Drill-down, like Details: the stats list, each stat's total in the
+-- picked fight -> the fights (Overall and Current on top, then the newest
+-- first) -> the meter for that stat and fight -> one source's spells.
+-- Left-click a row goes down, right-click on the bars goes up a level. The
+-- title row names the level on the left and the fight on the right;
+-- left-click it for the report menu (the meter, or the open breakdown, to
+-- chat; only out of combat, when the numbers read plain), right-click to
+-- clear all fights after a confirmation, shift-click to collapse or expand.
 --
 -- Bars fill the window from the top: 1px black borders shared between
 -- neighbours, the class colour darkened like the unit frames' bars, its
@@ -24,7 +29,10 @@ local _, ns = ...
 --
 -- Secret values (names and amounts in combat) only ever go straight to
 -- setters and AbbreviateNumbers. classFilename and isLocalPlayer stay
--- readable (EUI Damage Meters relies on the same).
+-- readable (EUI Damage Meters relies on the same). A source's breakdown
+-- needs its GUID, which addon code can't pass while it's secret: in combat
+-- only your own bar (UnitGUID) and creatures (sourceCreatureID) open. Once
+-- open, the stored plain GUID keeps working through combat.
 
 local GAP = 1 -- physical pixels from the minimap
 local ROW_HEIGHT = 20 -- UI units: the title row, like the chat's tab row
@@ -38,6 +46,8 @@ local NEUTRAL = { 0.5, 0.5, 0.5 } -- bars without a class (creatures)
 local TITLE_COLOR = 'ffd100' -- like the selected chat tab
 local DIM_COLOR = 'b3b3b3' -- the fight and timer; the chat's row buttons
 local REFRESH = 0.5 -- seconds between redraws while there's something new
+local ICON_CROP = 0.08 -- spell icons' trimmed edge
+local NO_ICON = 134400 -- the question mark
 
 local BG_SHADE = ns.colors.BG_SHADE
 local TEXT_TINT = ns.colors.TEXT_TINT
@@ -46,11 +56,12 @@ local TEXTURE = ns.media.texture
 local T = Enum.DamageMeterType or {}
 local S = Enum.DamageMeterSessionType or {}
 
--- Menu order, by category; types this client lacks drop out.
+-- The stats list's order and bar colours, by category; types this client
+-- lacks drop out.
 local CATEGORIES = {
-	{ name = DAMAGE_METER_CATEGORY_DAMAGE or 'Damage', types = { 'DamageDone', 'Dps', 'DamageTaken', 'AvoidableDamageTaken', 'EnemyDamageTaken' } },
-	{ name = DAMAGE_METER_CATEGORY_HEALING or 'Healing', types = { 'HealingDone', 'Hps', 'Absorbs' } },
-	{ name = DAMAGE_METER_CATEGORY_ACTIONS or 'Actions', types = { 'Interrupts', 'Dispels', 'Deaths' } },
+	{ color = { 0.8, 0.3, 0.25 }, types = { 'DamageDone', 'Dps', 'DamageTaken', 'AvoidableDamageTaken', 'EnemyDamageTaken' } },
+	{ color = { 0.35, 0.7, 0.35 }, types = { 'HealingDone', 'Hps', 'Absorbs' } },
+	{ color = NEUTRAL, types = { 'Interrupts', 'Dispels', 'Deaths' } },
 }
 
 local TYPE_NAMES = {
@@ -71,6 +82,11 @@ local TYPE_NAMES = {
 local PER_SECOND = { Dps = true, Hps = true }
 local COUNTS = { Interrupts = true, Dispels = true }
 
+local STATS_NAME = 'Meters'
+local REPORT_NAME = 'Report'
+local REPORT_LINES = { 5, 10, 25 }
+local REPORT_SECRET = 'miniui: the meter can be reported after combat.'
+local CLEAR_TEXT = 'Clear all damage meter fights?'
 local CURRENT_NAME = DAMAGE_METER_CURRENT_SESSION or 'Current'
 local OVERALL_NAME = DAMAGE_METER_OVERALL_SESSION or 'Overall'
 local FIGHT_NAME = DAMAGE_METER_COMBAT_NUMBER or 'Fight %d'
@@ -114,9 +130,14 @@ local function Clock(seconds)
 	return ('%d:%02d'):format(math.floor(seconds / 60), seconds % 60)
 end
 
--- State: kept per character.
-local state = { type = 'DamageDone', sessionType = 'Current', collapsed = false }
+-- State: the stat, fight kind, level and collapse are kept per character.
+-- Levels, top down: 'types', 'sessions', 'sources', 'spells'.
+local state = { type = 'DamageDone', sessionType = 'Current', view = 'sources', collapsed = false }
+local reportLines = 5 -- not kept
+local UP = { sessions = 'types', sources = 'sessions', spells = 'sources' }
+local KEPT_VIEWS = { types = true, sessions = true, sources = true }
 local sessionID -- a past fight, when one is picked; not kept
+local source -- the source whose spells show: { guid, creatureID, name, class }
 
 -- Frames -------------------------------------------------------------------------------
 
@@ -126,6 +147,7 @@ ns.meter = holder
 
 local body = CreateFrame('Frame', nil, holder)
 body:SetAllPoints()
+body:EnableMouse(true)
 body:EnableMouseWheel(true)
 local background = body:CreateTexture(nil, 'BACKGROUND')
 background:SetAllPoints()
@@ -133,10 +155,9 @@ background:SetColorTexture(unpack(BACKGROUND))
 
 local title = CreateFrame('Button', nil, holder)
 title:RegisterForClicks('LeftButtonUp', 'RightButtonUp')
--- The fight: its own button over the right end of the row, as wide as its
--- text (UpdateTitle).
-local segment = CreateFrame('Button', nil, title)
-segment:RegisterForClicks('LeftButtonUp', 'RightButtonUp')
+-- The fight, over the right end of the row, as wide as its text
+-- (UpdateTitle). Clicks go through to the title.
+local segment = CreateFrame('Frame', nil, title)
 segment:SetPoint('TOPRIGHT')
 segment:SetPoint('BOTTOMRIGHT')
 local segmentText = ns.CreateText(segment, TITLE_SIZE, 'semibold', 'OUTLINE')
@@ -151,19 +172,29 @@ titleText:SetWordWrap(false)
 local rows = {}
 local offset = 0 -- rows scrolled past
 local visible = 0 -- rows that fit
+local rowPixels = 0 -- a row's height, borders included
+
+local OnRowClick -- Input
 
 local function CreateRow(i)
 	local row = CreateFrame('Button', nil, body)
-	row:RegisterForClicks('LeftButtonUp')
+	row:RegisterForClicks('LeftButtonUp', 'RightButtonUp')
 
 	local border = row:CreateTexture(nil, 'BACKGROUND', nil, -8)
 	border:SetAllPoints()
 	border:SetColorTexture(0, 0, 0, 1)
 	row.bg = row:CreateTexture(nil, 'BACKGROUND', nil, -7)
+	row.icon = row:CreateTexture(nil, 'ARTWORK')
+	row.icon:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
+	row.icon:Hide()
 
 	local bar = CreateFrame('StatusBar', nil, row)
 	bar:SetStatusBarTexture(TEXTURE)
 	row.bar = bar
+	row.highlight = bar:CreateTexture(nil, 'ARTWORK', nil, 7)
+	row.highlight:SetAllPoints()
+	row.highlight:SetColorTexture(1, 1, 1, 0.08)
+	row.highlight:Hide()
 
 	row.value = ns.CreateText(bar, TEXT_SIZE)
 	row.value:SetJustifyH('RIGHT')
@@ -174,20 +205,35 @@ local function CreateRow(i)
 	row.name:SetPoint('LEFT', INSET, 0)
 	row.name:SetPoint('RIGHT', row.value, 'LEFT', -INSET, 0)
 
-	row:SetScript('OnClick', function(self)
-		local id = self.deathRecapID
-		if Present(id) and not Secret(id) and id > 0 and OpenDeathRecapUI then
-			OpenDeathRecapUI(id)
-		end
-	end)
+	row:SetScript('OnClick', function(self, button) OnRowClick(self, button) end)
+	row:SetScript('OnEnter', function(self) self.highlight:Show() end)
+	row:SetScript('OnLeave', function(self) self.highlight:Hide() end)
 	rows[i] = row
 	return row
+end
+
+-- The bar and its background start right of the icon, past a shared border,
+-- when there is one.
+local function PlaceInner(row, withIcon)
+	local px = ns.Pixels(body, 1)
+	local left = px
+	if withIcon then
+		left = (rowPixels - 1) * px
+		row.icon:SetSize((rowPixels - 2) * px, (rowPixels - 2) * px)
+		row.icon:SetPoint('TOPLEFT', px, -px)
+	end
+	row.icon:SetShown(withIcon)
+	for _, inner in ipairs({ row.bg, row.bar }) do
+		inner:ClearAllPoints()
+		inner:SetPoint('TOPLEFT', left, -px)
+		inner:SetPoint('BOTTOMRIGHT', -px, px)
+	end
 end
 
 -- As many rows as fit, each sharing its top border with the one above.
 local function LayoutRows()
 	local px = ns.Pixels(body, 1)
-	local rowPixels = math.max(1, math.floor(BAR_HEIGHT / px + 0.5)) + 2
+	rowPixels = math.max(1, math.floor(BAR_HEIGHT / px + 0.5)) + 2
 	local height = math.floor(body:GetHeight() / px + 0.5)
 	visible = math.max(0, math.floor((height - 1) / (rowPixels - 1)))
 	for i = 1, visible do
@@ -197,11 +243,7 @@ local function LayoutRows()
 		row:SetPoint('TOPLEFT', body, 'TOPLEFT', 0, y)
 		row:SetPoint('TOPRIGHT', body, 'TOPRIGHT', 0, y)
 		row:SetHeight(rowPixels * px)
-		for _, inner in ipairs({ row.bg, row.bar }) do
-			inner:ClearAllPoints()
-			inner:SetPoint('TOPLEFT', px, -px)
-			inner:SetPoint('BOTTOMRIGHT', -px, px)
-		end
+		PlaceInner(row, row.icon:IsShown())
 	end
 	for i = visible + 1, #rows do
 		rows[i]:Hide()
@@ -210,17 +252,34 @@ end
 
 -- Data ---------------------------------------------------------------------------------
 
-local function GetSession()
+local function FetchSession(kind, id, sessionType)
 	local api = C_DamageMeter
-	if not api then return end
-	local kind = T[state.type]
+	if not (api and T[kind]) then return end
 	local ok, session
-	if sessionID then
-		ok, session = pcall(api.GetCombatSessionFromID, sessionID, kind)
+	if id then
+		ok, session = pcall(api.GetCombatSessionFromID, id, T[kind])
 	else
-		ok, session = pcall(api.GetCombatSessionFromType, S[state.sessionType], kind)
+		ok, session = pcall(api.GetCombatSessionFromType, S[sessionType], T[kind])
 	end
 	return ok and session or nil
+end
+
+local function GetSession()
+	return FetchSession(state.type, sessionID, state.sessionType)
+end
+
+-- The open source's spells in the picked stat and fight.
+local function GetSource()
+	local api = C_DamageMeter
+	if not (api and source) then return end
+	local kind = T[state.type]
+	local ok, data
+	if sessionID then
+		ok, data = pcall(api.GetCombatSessionSourceFromID, sessionID, kind, source.guid, source.creatureID)
+	else
+		ok, data = pcall(api.GetCombatSessionSourceFromType, S[state.sessionType], kind, source.guid, source.creatureID)
+	end
+	return ok and data or nil
 end
 
 local function PastSessions()
@@ -234,6 +293,34 @@ local function PastName(past)
 		return FIGHT_NAME:format(past.sessionID)
 	end
 	return name
+end
+
+local function TypeDuration(sessionType)
+	if not C_DamageMeter.GetSessionDurationSeconds then return end
+	local ok, seconds = pcall(C_DamageMeter.GetSessionDurationSeconds, S[sessionType])
+	if ok then return seconds end
+end
+
+-- Overall and Current, then past fights, newest first. Entries:
+-- { sessionType or id, name, seconds }.
+local function SessionEntries()
+	local list = {
+		{ sessionType = 'Overall', name = OVERALL_NAME, seconds = TypeDuration('Overall') },
+		{ sessionType = 'Current', name = CURRENT_NAME, seconds = TypeDuration('Current') },
+	}
+	local past = PastSessions()
+	for i = #past, 1, -1 do
+		local id = past[i].sessionID
+		if not Secret(id) and id then
+			list[#list + 1] = { id = id, name = PastName(past[i]), seconds = past[i].durationSeconds }
+		end
+	end
+	return list
+end
+
+local function IsPicked(entry)
+	if entry.id then return entry.id == sessionID end
+	return not sessionID and entry.sessionType == state.sessionType
 end
 
 local function SessionName()
@@ -250,22 +337,20 @@ end
 
 local function Duration(session)
 	local seconds = session and session.durationSeconds
-	if not Present(seconds) and not sessionID and C_DamageMeter.GetSessionDurationSeconds then
-		seconds = C_DamageMeter.GetSessionDurationSeconds(S[state.sessionType])
+	if not Present(seconds) and not sessionID then
+		seconds = TypeDuration(state.sessionType)
 	end
 	if Secret(seconds) or not seconds or seconds <= 0 then return end
 	return Clock(seconds)
 end
 
-local function UpdateTitle(session)
-	titleText:SetText(('|cff%s%s|r'):format(TITLE_COLOR, TYPE_NAMES[state.type]))
-	local text = SessionName()
-	local duration = Duration(session)
-	if duration then
-		text = text .. ' ' .. duration
+-- A stat's total in a fight: the count of deaths, nothing for rates.
+local function SessionTotal(kind, session)
+	if not session or PER_SECOND[kind] then return '' end
+	if kind == 'Deaths' then
+		return tostring(#(session.combatSources or {}))
 	end
-	segmentText:SetText(('|cff%s%s|r'):format(DIM_COLOR, text))
-	segment:SetWidth(segmentText:GetStringWidth() + 2 * INSET)
+	return Number(session.totalAmount)
 end
 
 local function ValueText(src)
@@ -279,15 +364,46 @@ local function ValueText(src)
 	return Number(src.totalAmount) .. ' (' .. Number(src.amountPerSecond) .. ')'
 end
 
-local function FillRow(row, src, index, maxAmount)
-	local class = src.classFilename
+local function IsOwn(src)
+	local own = src.isLocalPlayer
+	return not Secret(own) and own == true
+end
+
+local function ClassColor(class)
 	local color = not Secret(class) and class and RAID_CLASS_COLORS[class]
-	local r, g, b
 	if color then
-		r, g, b = color.r, color.g, color.b
-	else
-		r, g, b = unpack(NEUTRAL)
+		return color.r, color.g, color.b
 	end
+	return unpack(NEUTRAL)
+end
+
+local function SpellName(id)
+	if not Present(id) or not C_Spell then return end
+	local ok, name = pcall(C_Spell.GetSpellName, id)
+	if ok and Present(name) then return name end
+end
+
+local function SpellIcon(id)
+	if not Present(id) or not C_Spell then return NO_ICON end
+	local ok, icon = pcall(C_Spell.GetSpellTexture, id)
+	if ok and Present(icon) then return icon end
+	return NO_ICON
+end
+
+local TYPE_LIST = {} -- { kind, color }, in CATEGORIES order
+for _, category in ipairs(CATEGORIES) do
+	for _, kind in ipairs(category.types) do
+		if T[kind] then
+			TYPE_LIST[#TYPE_LIST + 1] = { kind = kind, color = category.color }
+		end
+	end
+end
+
+-- Rows ---------------------------------------------------------------------------------
+
+-- Colour, fill and text of one row; amount, max and icon may be secret.
+local function FillRow(row, r, g, b, name, value, amount, max, icon)
+	local withIcon = Present(icon)
 	r, g, b = r * FILL_SHADE, g * FILL_SHADE, b * FILL_SHADE
 	row.bar:SetStatusBarColor(r, g, b)
 	row.bg:SetColorTexture(r * BG_SHADE, g * BG_SHADE, b * BG_SHADE)
@@ -295,42 +411,87 @@ local function FillRow(row, src, index, maxAmount)
 	row.name:SetTextColor(tr, tg, tb)
 	row.value:SetTextColor(tr, tg, tb)
 
-	if state.type == 'Deaths' then
-		row.bar:SetMinMaxValues(0, 1)
-		row.bar:SetValue(1)
-	else
-		if not Present(maxAmount) then maxAmount = 1 end
-		local amount = src.totalAmount
-		if not Present(amount) then amount = 0 end
-		row.bar:SetMinMaxValues(0, maxAmount)
-		row.bar:SetValue(amount)
-	end
+	if not Present(max) then max = 1 end
+	if not Present(amount) then amount = 0 end
+	row.bar:SetMinMaxValues(0, max)
+	row.bar:SetValue(amount)
 
-	local name = src.name
-	if not Present(name) then
-		name = UNKNOWN or '?'
-	elseif not Secret(name) and Ambiguate then
-		name = Ambiguate(name, 'short')
+	if withIcon ~= row.icon:IsShown() then
+		PlaceInner(row, withIcon)
 	end
-	row.name:SetText(index .. '. ' .. name)
-	row.value:SetText(ValueText(src))
-	row.deathRecapID = src.deathRecapID
+	if withIcon then
+		row.icon:SetTexture(icon)
+	end
+	row.name:SetText(name)
+	row.value:SetText(value)
 	row:Show()
 end
 
-local function IsOwn(src)
-	local own = src.isLocalPlayer
-	return not Secret(own) and own == true
+local function Picked(text)
+	return ('|cff%s%s|r'):format(TITLE_COLOR, text)
 end
 
-local function Refresh()
-	local session = GetSession()
-	UpdateTitle(session)
-	if state.collapsed then return end
+-- Shows `count` rows from the scroll offset; fill(row, index) fills one.
+local function ShowRows(count, fill, pinned)
+	offset = math.max(0, math.min(offset, count - visible))
+	for i = 1, visible do
+		local index = offset + i
+		-- A pinned entry (your own bar) takes the last row when it's out of view.
+		if i == visible and pinned and (pinned > offset + visible or pinned <= offset) then
+			index = pinned
+		end
+		local row = rows[i]
+		row.data = nil
+		if index <= count then
+			fill(row, index)
+		else
+			row:Hide()
+		end
+	end
+end
 
+local function ShowTypes()
+	ShowRows(#TYPE_LIST, function(row, index)
+		local entry = TYPE_LIST[index]
+		local name = TYPE_NAMES[entry.kind]
+		if entry.kind == state.type then name = Picked(name) end
+		local session = FetchSession(entry.kind, sessionID, state.sessionType)
+		local r, g, b = unpack(entry.color)
+		FillRow(row, r, g, b, name, SessionTotal(entry.kind, session), 1, 1)
+		row.data = entry.kind
+	end)
+end
+
+local function ShowSessions()
+	local entries = SessionEntries()
+	local longest = 0
+	for _, entry in ipairs(entries) do
+		local seconds = entry.seconds
+		if not Secret(seconds) and seconds and seconds > longest then
+			longest = seconds
+		end
+	end
+	ShowRows(#entries, function(row, index)
+		local entry = entries[index]
+		local seconds = entry.seconds
+		if Secret(seconds) or not seconds then seconds = 0 end
+		local name = entry.name
+		if IsPicked(entry) then name = Picked(name) end
+		local session = FetchSession(state.type, entry.id, entry.sessionType)
+		-- The total may be a secret string: never compared, only joined.
+		local value = SessionTotal(state.type, session)
+		if seconds > 0 then
+			local blank = not session or PER_SECOND[state.type]
+			value = blank and Clock(seconds) or value .. '  ' .. Clock(seconds)
+		end
+		local r, g, b = unpack(NEUTRAL)
+		FillRow(row, r, g, b, name, value, seconds, math.max(longest, 1))
+		row.data = entry
+	end)
+end
+
+local function ShowSources(session)
 	local sources = session and session.combatSources or {}
-	offset = math.max(0, math.min(offset, #sources - visible))
-
 	local own
 	for i, src in ipairs(sources) do
 		if IsOwn(src) then
@@ -338,19 +499,91 @@ local function Refresh()
 			break
 		end
 	end
-
-	for i = 1, visible do
-		local index = offset + i
-		-- Your own bar takes the last row when it's out of view.
-		if i == visible and own and (own > offset + visible or own <= offset) then
-			index = own
-		end
+	local deaths = state.type == 'Deaths'
+	ShowRows(#sources, function(row, index)
 		local src = sources[index]
-		if src then
-			FillRow(rows[i], src, index, session.maxAmount)
-		else
-			rows[i]:Hide()
+		local name = src.name
+		if not Present(name) then
+			name = UNKNOWN or '?'
+		elseif not Secret(name) and Ambiguate then
+			name = Ambiguate(name, 'short')
 		end
+		local r, g, b = ClassColor(src.classFilename)
+		FillRow(row, r, g, b, index .. '. ' .. name, ValueText(src),
+			deaths and 1 or src.totalAmount, deaths and 1 or session.maxAmount)
+		row.data = src
+	end, own)
+end
+
+local function ShowSpells()
+	local data = GetSource()
+	local spells = data and data.combatSpells or {}
+	local max = data and data.maxAmount
+	if not Present(max) and spells[1] then max = spells[1].totalAmount end
+	ShowRows(#spells, function(row, index)
+		local spell = spells[index]
+		local details = spell.combatSpellDetails
+		local unit
+		if state.type == 'EnemyDamageTaken' and details then
+			unit = details.unitName
+		end
+		local name, r, g, b
+		if Present(unit) then
+			-- Enemy damage taken: an attacker, not a spell.
+			name = unit
+			r, g, b = ClassColor(details.unitClassFilename)
+		else
+			name = SpellName(spell.spellID)
+			if not Present(name) then name = MELEE or UNKNOWN or '?' end
+			local pet = spell.creatureName
+			if Secret(pet) or (pet and pet ~= '') then
+				name = name .. ' (' .. pet .. ')'
+			end
+			r, g, b = ClassColor(source.class)
+		end
+		FillRow(row, r, g, b, name, ValueText(spell), spell.totalAmount, max, SpellIcon(spell.spellID))
+	end)
+end
+
+-- Title ----------------------------------------------------------------------------------
+
+local function UpdateTitle(session)
+	local view = state.view
+	local left
+	if view == 'types' then
+		left = STATS_NAME
+	elseif view == 'spells' then
+		left = source and source.name
+		if not Present(left) then left = UNKNOWN or '?' end
+		left = left .. ' · ' .. TYPE_NAMES[state.type]
+	else
+		left = TYPE_NAMES[state.type]
+	end
+	titleText:SetText(Picked(left))
+
+	local right = SessionName()
+	local duration = Duration(session)
+	if duration then
+		right = right .. ' ' .. duration
+	end
+	segmentText:SetText(('|cff%s%s|r'):format(DIM_COLOR, right))
+	segment:SetWidth(segmentText:GetStringWidth() + 2 * INSET)
+end
+
+local function Refresh()
+	local session = GetSession()
+	UpdateTitle(session)
+	if state.collapsed then return end
+
+	local view = state.view
+	if view == 'types' then
+		ShowTypes()
+	elseif view == 'sessions' then
+		ShowSessions()
+	elseif view == 'spells' then
+		ShowSpells()
+	else
+		ShowSources(session)
 	end
 end
 
@@ -383,80 +616,183 @@ end
 
 -- Input --------------------------------------------------------------------------------
 
-local function SetType(kind)
-	state.type = kind
+local function SetView(view)
+	state.view = view
+	if view ~= 'spells' then
+		source = nil
+	end
 	offset = 0
 	Refresh()
 end
 
-local function SetSession(kind, id)
-	state.sessionType = kind or state.sessionType
-	sessionID = id
-	offset = 0
-	Refresh()
-end
-
-local function TypeMenu(_, root)
-	for _, category in ipairs(CATEGORIES) do
-		local titled = false
-		for _, kind in ipairs(category.types) do
-			if T[kind] then
-				if not titled then
-					root:CreateTitle(category.name)
-					titled = true
-				end
-				root:CreateRadio(TYPE_NAMES[kind], function() return state.type == kind end, function() SetType(kind) end)
-			end
-		end
+local function Up()
+	if UP[state.view] then
+		SetView(UP[state.view])
 	end
 end
 
-local function SessionMenu(_, root)
-	local any = false
-	for _, past in ipairs(PastSessions()) do
-		local id = past.sessionID
-		if not Secret(id) and id then
-			local name = PastName(past)
-			local seconds = past.durationSeconds
-			if not Secret(seconds) and seconds then
-				name = ('%s [%s]'):format(name, Clock(seconds))
+-- A source's spells; its GUID must be plain (see the top).
+local function OpenSource(src)
+	local guid = src.sourceGUID
+	if Secret(guid) then
+		guid = IsOwn(src) and UnitGUID('player') or nil
+	end
+	local creatureID = src.sourceCreatureID
+	if Secret(creatureID) then
+		creatureID = nil
+	end
+	if not (guid or creatureID) then return end
+	local name = src.name
+	if Present(name) and not Secret(name) and Ambiguate then
+		name = Ambiguate(name, 'short')
+	end
+	local class = src.classFilename
+	source = { guid = guid, creatureID = creatureID, name = name,
+		class = not Secret(class) and class or nil }
+	SetView('spells')
+end
+
+local SELECT = {
+	types = function(kind)
+		state.type = kind
+		SetView('sessions')
+	end,
+	sessions = function(entry)
+		if entry.id then
+			sessionID = entry.id
+		else
+			sessionID = nil
+			state.sessionType = entry.sessionType
+		end
+		SetView('sources')
+	end,
+	sources = function(src)
+		if state.type == 'Deaths' then
+			local id = src.deathRecapID
+			if Present(id) and not Secret(id) and id > 0 and OpenDeathRecapUI then
+				OpenDeathRecapUI(id)
 			end
-			root:CreateRadio(name, function() return sessionID == id end, function() SetSession(nil, id) end)
-			any = true
+		else
+			OpenSource(src)
+		end
+	end,
+}
+
+function OnRowClick(row, button)
+	if button == 'RightButton' then
+		Up()
+	elseif row.data ~= nil and SELECT[state.view] then
+		SELECT[state.view](row.data)
+	end
+end
+
+-- Report -------------------------------------------------------------------------------
+
+-- The heading and up to `count` lines for the open meter or breakdown, or
+-- nil while any of it is secret.
+local function ReportLines(count)
+	local session = GetSession()
+	local heading = TYPE_NAMES[state.type]
+	local list = {}
+	if state.view == 'spells' and source then
+		local name = source.name
+		if not Present(name) then name = UNKNOWN or '?' end
+		heading = name .. ': ' .. heading
+		local data = GetSource()
+		for i, spell in ipairs(data and data.combatSpells or {}) do
+			if i > count then break end
+			local name = SpellName(spell.spellID)
+			if not Present(name) then name = MELEE or UNKNOWN or '?' end
+			list[i] = i .. '. ' .. name .. ' ' .. ValueText(spell)
+		end
+	else
+		for i, src in ipairs(session and session.combatSources or {}) do
+			if i > count then break end
+			local name = src.name
+			if not Present(name) then
+				name = UNKNOWN or '?'
+			elseif not Secret(name) and Ambiguate then
+				name = Ambiguate(name, 'short')
+			end
+			list[i] = i .. '. ' .. name .. ' ' .. ValueText(src)
 		end
 	end
-	if any then
-		root:CreateDivider()
+	local fight = SessionName()
+	local duration = Duration(session)
+	if duration then
+		fight = fight .. ' ' .. duration
 	end
-	root:CreateRadio(CURRENT_NAME, function() return not sessionID and state.sessionType == 'Current' end,
-		function() SetSession('Current') end)
-	root:CreateRadio(OVERALL_NAME, function() return not sessionID and state.sessionType == 'Overall' end,
-		function() SetSession('Overall') end)
+	table.insert(list, 1, ('%s (%s)'):format(heading, fight))
+	for _, line in ipairs(list) do
+		if Secret(line) then return end
+	end
+	return list
+end
+
+local function Report(channel, target)
+	local lines = ReportLines(reportLines)
+	if not lines then
+		DEFAULT_CHAT_FRAME:AddMessage(REPORT_SECRET)
+		return
+	end
+	local send = C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage
+	for _, line in ipairs(lines) do
+		send(strtrim(line), channel, nil, target)
+	end
+end
+
+local function ReportMenu(_, root)
+	root:CreateTitle(REPORT_NAME)
+	if IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then
+		root:CreateButton(INSTANCE_CHAT or 'Instance', function() Report('INSTANCE_CHAT') end)
+	end
+	if IsInRaid() then
+		root:CreateButton(RAID or 'Raid', function() Report('RAID') end)
+	elseif IsInGroup(LE_PARTY_CATEGORY_HOME) then
+		root:CreateButton(PARTY or 'Party', function() Report('PARTY') end)
+	end
+	if IsInGuild() then
+		root:CreateButton(GUILD or 'Guild', function() Report('GUILD') end)
+	end
+	root:CreateButton(SAY or 'Say', function() Report('SAY') end)
+	if UnitIsPlayer('target') and not UnitIsUnit('target', 'player') then
+		local name = GetUnitName('target', true)
+		if not Secret(name) and name then
+			root:CreateButton((WHISPER or 'Whisper') .. ' ' .. name, function() Report('WHISPER', name) end)
+		end
+	end
 	root:CreateDivider()
-	root:CreateButton(DAMAGE_METER_RESET_ALL_SESSIONS or 'Reset all fights', function()
-		C_DamageMeter.ResetAllCombatSessions()
-	end)
+	for _, count in ipairs(REPORT_LINES) do
+		root:CreateRadio(('%d lines'):format(count), function() return reportLines == count end,
+			function() reportLines = count end)
+	end
 end
 
-local function ToggleCollapsed()
-	state.collapsed = not state.collapsed
-	PlaceTitle()
-	Refresh()
-end
+StaticPopupDialogs.MINIUI_METER_CLEAR = {
+	text = CLEAR_TEXT,
+	button1 = YES,
+	button2 = NO,
+	OnAccept = function() C_DamageMeter.ResetAllCombatSessions() end,
+	timeout = 0,
+	whileDead = true,
+	hideOnEscape = true,
+}
 
 title:SetScript('OnClick', function(self, button)
-	if button == 'RightButton' then
-		ToggleCollapsed()
+	if IsShiftKeyDown() then
+		state.collapsed = not state.collapsed
+		PlaceTitle()
+		Refresh()
+	elseif button == 'RightButton' then
+		StaticPopup_Show('MINIUI_METER_CLEAR')
 	else
-		MenuUtil.CreateContextMenu(self, TypeMenu)
+		MenuUtil.CreateContextMenu(self, ReportMenu)
 	end
 end)
 
-segment:SetScript('OnClick', function(self, button)
+body:SetScript('OnMouseUp', function(_, button)
 	if button == 'RightButton' then
-		ToggleCollapsed()
-	else
-		MenuUtil.CreateContextMenu(self, SessionMenu)
+		Up()
 	end
 end)
 
@@ -494,6 +830,7 @@ holder:SetScript('OnEvent', function(_, event)
 		if type(saved) == 'table' then
 			if T[saved.type] then state.type = saved.type end
 			if S[saved.sessionType] then state.sessionType = saved.sessionType end
+			if KEPT_VIEWS[saved.view] then state.view = saved.view end
 			state.collapsed = saved.collapsed == true
 		end
 		SetCVar('damageMeterEnabled', 0) -- Blizzard's window; the data stays
@@ -504,10 +841,19 @@ holder:SetScript('OnEvent', function(_, event)
 		end
 		Place()
 	elseif event == 'PLAYER_LOGOUT' then
-		miniuiMeterDB = { type = state.type, sessionType = state.sessionType, collapsed = state.collapsed }
+		miniuiMeterDB = {
+			type = state.type,
+			sessionType = state.sessionType,
+			view = KEPT_VIEWS[state.view] and state.view or 'sources',
+			collapsed = state.collapsed,
+		}
 	else
 		if event == 'DAMAGE_METER_RESET' then
 			sessionID = nil
+			if state.view == 'spells' then
+				state.view = 'sources'
+				source = nil
+			end
 		end
 		dirty = true
 	end
