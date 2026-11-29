@@ -5,8 +5,10 @@ local C = T.COLORS
 -- Watched quests, campaign included, grouped under their quest log header
 -- (usually the zone) and sorted by distance: the group holding the closest
 -- quest first (the current zone's group before all), closest quest first
--- within each group. Distance re-sorts while moving (tracker/core.lua), and
--- since the tracker cuts off at its max height, what's far away drops off.
+-- within each group. Shift-click the Quests header to drop the grouping: one
+-- list, closest first (saved per character). Distance re-sorts while moving
+-- (tracker/core.lua), and since the tracker cuts off at its max height,
+-- what's far away drops off.
 --
 -- Titles get a short prefix in the style of Kaliel's Tracker: quest level
 -- (only below max level) and tags, e.g. [62d!] for a daily dungeon quest,
@@ -112,6 +114,13 @@ local function CurrentZoneName()
 	return info and info.name
 end
 
+local function ByDistance(a, b)
+	if a.distance ~= b.distance then
+		return a.distance < b.distance
+	end
+	return a.questID < b.questID
+end
+
 -- Groups of { name, distance, quests = { { questID, info, distance } },
 -- complete, total }, sorted. Only zones with a tracked quest; complete and
 -- total count all the zone's quests, tracked or not.
@@ -151,12 +160,7 @@ local function Collect()
 	local zone = CurrentZoneName()
 	for _, group in ipairs(groups) do
 		group.current = group.name == zone
-		table.sort(group.quests, function(a, b)
-			if a.distance ~= b.distance then
-				return a.distance < b.distance
-			end
-			return a.questID < b.questID
-		end)
+		table.sort(group.quests, ByDistance)
 	end
 	table.sort(groups, function(a, b)
 		if a.current ~= b.current then
@@ -317,6 +321,21 @@ function module:LayoutContents()
 	for _, group in ipairs(groups) do
 		tinsert(self.groupNames, group.name)
 	end
+	if T.GetSetting('ungrouped') then
+		local all = {}
+		for _, group in ipairs(groups) do
+			for _, entry in ipairs(group.quests) do
+				tinsert(all, entry)
+			end
+		end
+		table.sort(all, ByDistance)
+		for _, entry in ipairs(all) do
+			if not AddQuest(entry, money) then
+				return
+			end
+		end
+		return
+	end
 	for _, group in ipairs(groups) do
 		local added, collapsed = AddGroup(group)
 		if not added then
@@ -333,6 +352,17 @@ function module:LayoutContents()
 end
 
 -- Interaction -------------------------------------------------------------------------
+
+-- Shift-click: zone groups on or off.
+function module:OnHeaderClick()
+	if IsShiftKeyDown() then
+		PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+		T.SetSetting('ungrouped', not T.GetSetting('ungrouped') or nil)
+		self:MarkDirty()
+		return
+	end
+	self:ToggleCollapsed()
+end
 
 local function ClickPopUp(block)
 	local questID = block.popUpQuestID

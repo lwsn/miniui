@@ -3,8 +3,8 @@ local _, ns = ...
 -- Fades idle frames. Only opacity changes, which is allowed on secure frames
 -- in combat; faded frames keep working (clicks, keybinds).
 --
---   player frame: 50% at full health, no target, out of combat, not casting
---   action bar 1: 50% with no target, out of combat
+--   player frame: 10% at full health, no target, out of combat, not casting
+--   action bar 1: 10% with no target, out of combat
 --
 -- Health is a hidden value on this client, so "full health" can't be tested
 -- in Lua. Instead the client evaluates an opacity curve over health % (1 below
@@ -14,7 +14,7 @@ local _, ns = ...
 -- Changes are instant: the health path can't be animated (its opacity is
 -- hidden), so nothing is, to keep the two consistent.
 
-local FADED = 0.5
+local FADED = 0.1
 
 local state = {
 	combat = false,

@@ -87,7 +87,8 @@ local T = {
 }
 
 -- Collapsed state, saved per character (miniuiTrackerDB): the whole tracker,
--- modules by key, and zone groups by name. Loaded on ADDON_LOADED.
+-- modules by key, and zone groups by name; plus module settings
+-- (T.GetSetting / T.SetSetting). Loaded on ADDON_LOADED.
 local db
 ns.tracker = T
 
@@ -591,6 +592,12 @@ function Module:SetHeader(text)
 end
 
 function Module:OnBlockHeaderClick() end
+
+-- The module's own header: collapses it. Modules can override (and call
+-- this for the plain click).
+function Module:OnHeaderClick()
+	self:ToggleCollapsed()
+end
 function Module:OnBlockHeaderEnter() end
 function Module:OnBlockHeaderLeave() end
 function Module:LayoutContents() end
@@ -757,8 +764,8 @@ function T:NewModule(def)
 	module.Header = CreateHeader(module, def.headerText)
 	module.Header:SetPoint('TOPLEFT')
 	module.Header:SetPoint('TOPRIGHT')
-	module.Header:SetScript('OnClick', function()
-		module:ToggleCollapsed()
+	module.Header:SetScript('OnClick', function(_, mouseButton)
+		module:OnHeaderClick(mouseButton)
 	end)
 	module.Contents = CreateFrame('Frame', nil, module)
 	module.Contents:SetAllPoints()
@@ -778,6 +785,17 @@ function T:NewModule(def)
 		return a.order < b.order
 	end)
 	return module
+end
+
+-- Saved per character with the collapsed state; nil until it's loaded.
+function T.GetSetting(key)
+	return db and db.settings[key]
+end
+
+function T.SetSetting(key, value)
+	if db then
+		db.settings[key] = value
+	end
 end
 
 -- Tracker header and layout ----------------------------------------------------------
@@ -1047,6 +1065,7 @@ EventUtil.ContinueOnAddOnLoaded(addonName, function()
 	db = miniuiTrackerDB
 	db.modules = type(db.modules) == 'table' and db.modules or {}
 	db.groups = type(db.groups) == 'table' and db.groups or {}
+	db.settings = type(db.settings) == 'table' and db.settings or {}
 	T.collapsedGroups = db.groups
 	T.collapsed = db.collapsed == true
 	header:SetCollapsed(T.collapsed)
