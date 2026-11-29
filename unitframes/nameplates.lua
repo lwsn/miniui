@@ -4,7 +4,7 @@ local oUF = ns.oUF
 -- Enemy nameplates, styled after the unit frames' power bar: one flat bar the
 -- power bar's height, name on the left and health percentage on the right,
 -- inside it, no outline. Your own debuffs sit above the bar and a cast bar
--- hangs below. The target is marked by Blizzard's enlarged scale only; a mob
+-- hangs below. The target is marked by a 1.1x scale only; a mob
 -- you have threat on gets a muted red edge. A target marker icon (skull,
 -- cross, ...) sits left of the bar. Friendly plates (where shown at all) are
 -- reduced to the name and marker.
@@ -27,7 +27,7 @@ local HEALTH_HEIGHT = 16 -- UI units, edges excluded; the power bar's height
 local TEXT_SIZE = 12 -- the power bar's text size
 local CAST_HEIGHT = 10
 local CAST_TEXT_SIZE = 9
-local AURA_WIDTH = 32 -- UI units, before the target plate's enlargement
+local AURA_WIDTH = 32 -- UI units, before the target plate's 1.1x
 local AURA_HEIGHT = 12
 local AURA_MAX = 6
 local MARKER_SIZE = 20 -- UI units
@@ -349,14 +349,13 @@ oUF:RegisterStyle('miniuiNameplate', Style)
 -- Blizzard scales plates by distance and enlarges the target's; fixed at one
 -- so pixel sizes stay whole. Names differ between client versions, so only
 -- CVars this client has are set.
--- The target keeps Blizzard's enlarged scale: layout rounding (RoundPlate)
--- keeps its edges whole at any scale. It was pinned to 1 for a while, and
--- CVars persist, so it's set back to the client default rather than left.
+-- The target is enlarged by TARGET_SCALE: layout rounding (RoundPlate)
+-- keeps its edges whole at any scale.
 local SCALE_CVARS = {
 	'nameplateGlobalScale', 'nameplateMinScale', 'nameplateMaxScale',
 	'nameplateLargerScale',
 }
-local DEFAULT_CVARS = { 'nameplateSelectedScale' }
+local TARGET_SCALE = 1.1
 
 local function ScaleCVars()
 	local cvars = {}
@@ -365,11 +364,8 @@ local function ScaleCVars()
 			cvars[name] = 1
 		end
 	end
-	for _, name in ipairs(DEFAULT_CVARS) do
-		local default = C_CVar.GetCVarDefault(name)
-		if default ~= nil then
-			cvars[name] = default
-		end
+	if C_CVar.GetCVar('nameplateSelectedScale') ~= nil then
+		cvars.nameplateSelectedScale = TARGET_SCALE
 	end
 	return cvars
 end
