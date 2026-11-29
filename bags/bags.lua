@@ -1,7 +1,7 @@
 local _, ns = ...
 
 -- Bag buttons in one row at the bottom right of the screen, bottom-aligned
--- with the minimap. Our own buttons with the action button skin
+-- with the action bars. Our own buttons with the action button skin
 -- (actionbars/skin.lua), not Blizzard's restyled: their art kept coming back.
 -- Blizzard's bag bar and the micro menu are hidden.
 --
@@ -9,7 +9,7 @@ local _, ns = ...
 -- bags 4-1, backpack. The backpack shows free slots in regular bags.
 
 local RIGHT = 10 -- UI units from the right edge of the screen
-local BOTTOM = 10 -- UI units from the bottom; same as the minimap
+local BOTTOM = 10 -- UI units from the bottom; same as the XP bar column
 
 local BACKPACK_ICON = 133633 -- INV_Misc_Bag_08
 local KEYRING_ICON = 134237 -- INV_Misc_Key_14
@@ -200,6 +200,7 @@ local function Place()
 		button:ClearAllPoints()
 		button:SetPoint('TOPLEFT', holder, 'TOPLEFT', (i - 1) * step * px, 0)
 	end
+	ns.minimap.Place() -- it may need to stand on the buttons
 end
 
 local function HideBlizzard()

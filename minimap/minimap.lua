@@ -1,14 +1,19 @@
 local _, ns = ...
 
--- Square minimap with a 1px black border, centred at the bottom of the screen
--- and raised a little off the edge. The action bars line up against it
--- (actionbars/actionbars.lua). Sizes snap to whole pixels from a
--- pixel-aligned origin, like the bars.
+-- Square minimap with a 1px black border, as wide as action bar 1, right of
+-- action bar 3 and bottom-aligned with it: the chat's mirror image
+-- (chat/chat.lua). If that would run into the bag buttons (small screens),
+-- it stands on them instead, right edges aligned. Damage meters will go
+-- beside it, the two as wide as the chat.
+--
+-- Worked out in screen coordinates from bar 3's edges rather than anchored
+-- to it, like the chat: bar 3 is protected, and anchoring to it would
+-- restrict the map. Sizes snap to whole pixels, like the bars.
 --
 -- Blizzard's minimap cluster (zone text, clock, tracking, mail and so on) is
 -- hidden; the Minimap frame itself is moved out of it.
 
-local BOTTOM = 10 -- UI units from the bottom of the screen to the border's bottom edge
+local GAP = 1 -- physical pixels from bar 3 and the bag buttons
 
 -- Holder: the map plus its 1px border. Other modules anchor to this.
 local holder = CreateFrame('Frame', 'miniuiMinimap', UIParent)
@@ -35,14 +40,20 @@ local function Place()
 	local outer = ns.layout.MainPixels(holder) -- action bar 1's width, border included
 	local size = outer - 2
 
-	-- The action bars are anchored to the holder, so it only moves out of
-	-- combat.
-	if not InCombatLockdown() then
-		holder:SetSize(outer * px, outer * px)
+	local bar3 = ns.actionbar and ns.actionbar.bar3
+	if bar3 and bar3:GetRight() then
+		local gap = GAP * px
+		local width = outer * px
+		local left = bar3:GetRight() + gap
+		local bottom = bar3:GetBottom()
+		local bags = ns.bags
+		if bags and bags:GetLeft() and left + width > bags:GetLeft() - gap and bottom < bags:GetTop() then
+			left = bags:GetRight() - width
+			bottom = bags:GetTop() + gap
+		end
+		holder:SetSize(width, width)
 		holder:ClearAllPoints()
-		-- BOTTOMLEFT rather than BOTTOM: an odd pixel width centred would
-		-- land on half pixels.
-		holder:SetPoint('BOTTOMLEFT', UIParent, 'BOTTOM', -math.floor(outer / 2) * px, math.floor(BOTTOM / px + 0.5) * px)
+		holder:SetPoint('BOTTOMLEFT', UIParent, 'BOTTOMLEFT', left, bottom)
 	end
 
 	Minimap:SetParent(holder)
@@ -126,6 +137,7 @@ holder:RegisterEvent('UI_SCALE_CHANGED')
 holder:RegisterEvent('DISPLAY_SIZE_CHANGED')
 holder:SetScript('OnEvent', function(_, event, name)
 	if event == 'PLAYER_LOGIN' then
+		table.insert(ns.actionbar.onLayout, Place)
 		Place()
 		HideBlizzard()
 		SquareMask()
@@ -144,7 +156,8 @@ holder:SetScript('OnEvent', function(_, event, name)
 		if name == 'Blizzard_HybridMinimap' then
 			SquareMask()
 		end
-	elseif not InCombatLockdown() then
+	else
 		Place()
 	end
 end)
+holder.Place = Place -- bags/bags.lua, once the bag buttons are placed

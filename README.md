@@ -11,9 +11,15 @@ settings.
 - **Player buffs and debuffs**: a standalone block at the top right.
 - **Action bars 1–3**, the **stance bar**, and **combo points**. Keybinds
   come from the standard Blizzard bindings, so existing keys carry over.
-- **Minimap**: square, at the bottom centre, with zone, clock and
-  coordinates. Right-click opens tracking.
-- **Bags**, **XP and reputation bars**, and an **FPS meter**.
+- **Minimap**: square, right of action bar 3, mirroring the
+  chat, with zone, clock and coordinates. Right-click opens tracking.
+- **XP and reputation bars** at the bottom centre, between action bars 2
+  and 3.
+- **Damage meter**: its own window over the client's meter data, right of
+  the minimap; the two together are as wide as the chat. Click the title for
+  the meter type, the fight on its right for the fight; right-click to
+  collapse.
+- **Bags** and an **FPS meter**.
 
 Blizzard's versions of these, and the micro menu, are hidden.
 

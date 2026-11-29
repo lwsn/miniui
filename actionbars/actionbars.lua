@@ -2,9 +2,11 @@ local _, ns = ...
 
 -- Action bars 1-3. Bar 1 is a 6x2 grid below the screen centre, with the
 -- player and target frames hung off its sides (see unitframes/spawn.lua).
--- Bars 2 and 3 are single rows of 12 either side of the minimap
--- (minimap/minimap.lua), bottom-aligned with it. Every size and offset is a whole number of physical
--- pixels, starting from a pixel-aligned origin, so 1px gaps stay 1px.
+-- Bars 2 and 3 are single rows of 12 either side of the XP and reputation
+-- bars' column at the bottom centre (statusbars/statusbars.lua),
+-- bottom-aligned with it. The chat sits left of bar 2 and the minimap right
+-- of bar 3. Every size and offset is a whole number of physical pixels,
+-- starting from a pixel-aligned origin, so 1px gaps stay 1px.
 --
 -- Buttons are bare SecureActionButtonTemplate buttons with all display code
 -- here. Blizzard's ActionBarButtonTemplate is avoided on purpose: it registers
@@ -13,14 +15,14 @@ local _, ns = ...
 -- The standard keys for Blizzard's bars 1-3 are redirected here with
 -- override bindings.
 
-local GAP = 1 -- physical pixels between stacked bars, and between bars and the minimap
+local GAP = 1 -- physical pixels between stacked bars, and between bars and the centre column
 local TOP = -154 -- UI units below the screen centre: top edge of bar 1 and unit frames
 local RANGE_INTERVAL = 0.2 -- seconds between range checks
 
 local NUM = 12 -- buttons per bar
 
 -- Bars: grid shape, and placement. 'CENTER' is below the screen centre;
--- 'LEFT'/'RIGHT' stack bottom-up beside the minimap, in this order. Bar 1 pages (forms, vehicles...); the others show a fixed set of
+-- 'LEFT'/'RIGHT' stack bottom-up beside the centre column, in this order. Bar 1 pages (forms, vehicles...); the others show a fixed set of
 -- action slots, the same ones Blizzard's bars 2 and 3 use, and take those
 -- bars' keybinds.
 local BARS = {
@@ -87,6 +89,7 @@ for i = 2, #BARS do
 	BARS[i].frame = CreateFrame('Frame', 'miniuiActionBar' .. i, UIParent)
 end
 bar.bar2 = BARS[2].frame -- chat/chat.lua sits left of it
+bar.bar3 = BARS[3].frame -- minimap/minimap.lua sits right of it
 
 local buttons = {} -- every button, all bars
 
@@ -327,9 +330,9 @@ local function Layout()
 		elseif below[def.side] then
 			frame:SetPoint('BOTTOMLEFT', below[def.side], 'TOPLEFT', 0, GAP * px)
 		elseif def.side == 'LEFT' then
-			frame:SetPoint('BOTTOMRIGHT', ns.minimap, 'BOTTOMLEFT', -GAP * px, 0)
+			frame:SetPoint('BOTTOMRIGHT', ns.statusbars, 'BOTTOMLEFT', -GAP * px, 0)
 		else
-			frame:SetPoint('BOTTOMLEFT', ns.minimap, 'BOTTOMRIGHT', GAP * px, 0)
+			frame:SetPoint('BOTTOMLEFT', ns.statusbars, 'BOTTOMRIGHT', GAP * px, 0)
 		end
 		below[def.side] = frame
 

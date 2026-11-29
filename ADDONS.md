@@ -28,6 +28,8 @@ Installed but disabled: features miniui took over, kept to compare against.
 - Plater: nameplates
 - AuraTimers: aura containers (`auras/procs.lua`)
 - Prat: chat formatting
+- EUI Damage Meters, Details, DamageReskins: damage meters
+  (`meters/damagemeter.lua` draws its own over `C_DamageMeter`, like EUI)
 
 Not needed: the standalone oUF (miniui embeds its own), AtlasBIStooltips
 (Pawn covers upgrades).

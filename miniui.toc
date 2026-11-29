@@ -5,7 +5,7 @@
 ## AllowLoadGameType: standard, camelot
 ## OptionalDeps: Clique, DoesItDie
 ## X-oUF: miniui_oUF
-## SavedVariablesPerCharacter: miniuiXPDB, miniuiChatDB, miniuiTrackerDB
+## SavedVariablesPerCharacter: miniuiXPDB, miniuiChatDB, miniuiTrackerDB, miniuiMeterDB
 
 embeds\oUF\oUF.xml
 
@@ -28,6 +28,7 @@ auras\procs.lua
 chat\chat.lua
 chat\format.lua
 chat\history.lua
+meters\damagemeter.lua
 tracker\core.lua
 tracker\scenario.lua
 tracker\quests.lua

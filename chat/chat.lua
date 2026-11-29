@@ -50,6 +50,7 @@ local hidden = CreateFrame('Frame')
 hidden:Hide()
 
 local holder = CreateFrame('Frame', 'miniuiChat', UIParent)
+ns.chat = holder -- meters/damagemeter.lua takes its width
 holder:SetFrameStrata('BACKGROUND')
 local background = holder:CreateTexture(nil, 'BACKGROUND')
 background:SetAllPoints()

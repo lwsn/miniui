@@ -1,9 +1,10 @@
 local _, ns = ...
 
--- Text over the minimap: zone name top centre, clock (HH:MM, local time)
--- bottom left, durability bottom centre, player coordinates bottom right.
--- Outlined, since it's drawn over the map. Same size as the tracking bar
--- text. A small envelope icon in the top right corner shows while there's
+-- Text around the minimap: a row above it like the chat's tabs, with the
+-- zone name on the left and player coordinates on the right; over the map,
+-- the clock (HH:MM, local time) bottom left and durability bottom right.
+-- Outlined, since it's drawn over the map and the world. Same size as the
+-- tracking bar text. A small envelope icon in the top right corner shows while there's
 -- unread mail.
 --
 -- Durability is the most worn equipped item's, in %: white when fine,
@@ -12,6 +13,7 @@ local _, ns = ...
 
 local TEXT_SIZE = 12 -- matches the XP bar
 local INSET = 4 -- UI units from the map's edges
+local ROW_HEIGHT = 20 -- UI units: the zone row above the map, like the chat's tab row
 local MAIL_PIXELS = 18 -- mail icon size, 1px border included
 local MAIL_ICON = [[Interface\Icons\INV_Letter_15]]
 local COORDS_INTERVAL = 0.2 -- seconds between coordinate updates
@@ -56,19 +58,22 @@ local function Text()
 	return fs
 end
 
+-- The row sits on the holder's top edge (the border's), like the damage
+-- meter's title row beside it (meters/damagemeter.lua); its height is
+-- snapped in PlaceMail.
+local coords = Text()
+coords:SetPoint('BOTTOMRIGHT', ns.minimap, 'TOPRIGHT', -INSET, 0)
+
 local zone = Text()
-zone:SetPoint('TOPLEFT', INSET, -INSET)
-zone:SetPoint('TOPRIGHT', -INSET, -INSET)
-zone:SetJustifyH('CENTER')
+zone:SetPoint('BOTTOMLEFT', ns.minimap, 'TOPLEFT', INSET, 0)
+zone:SetPoint('RIGHT', coords, 'LEFT', -INSET, 0)
+zone:SetJustifyH('LEFT')
 
 local clock = Text()
 clock:SetPoint('BOTTOMLEFT', INSET, INSET)
 
-local coords = Text()
-coords:SetPoint('BOTTOMRIGHT', -INSET, INSET)
-
 local durability = Text()
-durability:SetPoint('BOTTOM', 0, INSET)
+durability:SetPoint('BOTTOMRIGHT', -INSET, INSET)
 
 -- Takes the mouse over the text only, so the map around it stays clickable.
 local durabilityHover = CreateFrame('Frame', nil, overlay)
@@ -90,6 +95,10 @@ mailIcon:SetTexture(MAIL_ICON)
 mailIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 
 local function PlaceMail()
+	local rowHeight = ns.Snap(overlay, ROW_HEIGHT)
+	zone:SetHeight(rowHeight)
+	coords:SetHeight(rowHeight)
+
 	local px = ns.Pixels(mail, 1)
 	mail:SetSize(MAIL_PIXELS * px, MAIL_PIXELS * px)
 	mail:ClearAllPoints()

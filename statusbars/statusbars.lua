@@ -1,9 +1,9 @@
 local _, ns = ...
 
--- Tracking bars stacked on top of the minimap, as wide as it: experience
--- first, then the watched reputation. The group sits 1px above the minimap;
--- within it, each bar shares the border below it. A bar
--- that has nothing to show is hidden and the ones above drop down.
+-- Tracking bars in a column at the bottom centre of the screen, between
+-- action bars 2 and 3 (which anchor to it) and as wide as bar 1: experience
+-- at the bottom, then the watched reputation, each sharing the border below
+-- it. A bar that has nothing to show is hidden and the ones above drop down.
 --
 -- Same height and text as the unit frames' power bar, flat fill, centred
 -- percentage without a % sign. Replaces Blizzard's tracking bars. The XP bar
@@ -11,6 +11,7 @@ local _, ns = ...
 -- past the fill.
 
 local HEIGHT = 16 -- UI units; matches the unit frame power bar
+local BOTTOM = 10 -- UI units from the bottom of the screen; same as the bags
 local TEXT_SIZE = 12 -- matches the power text
 
 local XP_COLOR = { 0.45, 0.28, 0.62 } -- muted purple
@@ -31,6 +32,22 @@ local hidden = CreateFrame('Frame')
 hidden:Hide()
 
 local bars = {} -- bottom to top
+
+-- The column: one action button tall, so bars 2 and 3 bottom-align with it.
+-- They're protected and anchored here, so it only moves out of combat.
+local column = CreateFrame('Frame', 'miniuiStatusBars', UIParent)
+ns.statusbars = column
+
+local function PlaceColumn()
+	if InCombatLockdown() then return end
+	local px = ns.Pixels(column, 1)
+	local width = ns.layout.MainPixels(column)
+	column:SetSize(width * px, ns.layout.ButtonPixels(column) * px)
+	column:ClearAllPoints()
+	-- BOTTOMLEFT rather than BOTTOM: an odd pixel width centred would land
+	-- on half pixels.
+	column:SetPoint('BOTTOMLEFT', UIParent, 'BOTTOM', -math.floor(width / 2) * px, math.floor(BOTTOM / px + 0.5) * px)
+end
 
 -- Bar construction -------------------------------------------------------------
 
@@ -342,18 +359,23 @@ end
 
 -- Layout -----------------------------------------------------------------------
 
--- Stacks the visible bars upward: 1px above the minimap, then each bottom
+-- Stacks the visible bars upward from the column's bottom, each bottom
 -- border overlapping the top border below it.
 local function Stack()
+	PlaceColumn()
 	local px = ns.Pixels(UIParent, 1)
 	local height = (math.max(1, math.floor(HEIGHT / px + 0.5)) + 2) * px
-	local below = ns.minimap
+	local below
 	for _, frame in ipairs(bars) do
 		if frame:IsShown() then
 			frame:ClearAllPoints()
-			local offset = below == ns.minimap and px or -px
-			frame:SetPoint('BOTTOMLEFT', below, 'TOPLEFT', 0, offset)
-			frame:SetPoint('BOTTOMRIGHT', below, 'TOPRIGHT', 0, offset)
+			if below then
+				frame:SetPoint('BOTTOMLEFT', below, 'TOPLEFT', 0, -px)
+				frame:SetPoint('BOTTOMRIGHT', below, 'TOPRIGHT', 0, -px)
+			else
+				frame:SetPoint('BOTTOMLEFT', column, 'BOTTOMLEFT')
+				frame:SetPoint('BOTTOMRIGHT', column, 'BOTTOMRIGHT')
+			end
 			frame:SetHeight(height)
 			frame.extra:ClearAllPoints()
 			frame.extra:SetPoint('TOPLEFT', px, -px)
