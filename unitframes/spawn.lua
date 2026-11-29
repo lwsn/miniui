@@ -18,6 +18,10 @@ oUF:Factory(function(self)
 	local targettarget = self:Spawn('targettarget')
 	targettarget:SetPoint('TOPLEFT', target, 'TOPRIGHT', ns.Pixels(targettarget, 1), 0)
 
+	-- Pet: its mirror image, left of the player frame.
+	local pet = self:Spawn('pet')
+	pet:SetPoint('TOPRIGHT', player, 'TOPLEFT', -ns.Pixels(pet, 1), 0)
+
 	-- Party: a column under the player frame, left edges aligned, the first
 	-- member's top level with the pet bar / leave-vehicle button (1px below
 	-- bar 1). 1px apart. Sized in the secure config
@@ -35,4 +39,14 @@ oUF:Factory(function(self)
 	-- The player frame's left edge: bar 1's left, minus the 1px gap and the
 	-- player frame's width.
 	party:SetPoint('TOPLEFT', bar, 'BOTTOMLEFT', -(1 + ns.layout.UnitFramePixels(UIParent)) * px, -px)
+
+	-- Party pets: left of their owner's frame, top edges level, 1px apart,
+	-- like the pet beside the player. The header lists members in party
+	-- order, so pet i sits level with member i. Parented to the header to
+	-- hide with it (in raids).
+	for i = 1, 4 do
+		local partyPet = self:Spawn('partypet' .. i)
+		partyPet:SetParent(party)
+		partyPet:SetPoint('TOPRIGHT', party, 'TOPLEFT', -px, -(i - 1) * (height + px))
+	end
 end)

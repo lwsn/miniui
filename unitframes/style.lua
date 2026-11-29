@@ -362,14 +362,19 @@ local function LayoutParty(self)
 	self.Range = { insideAlpha = 1, outsideAlpha = 0.5 }
 end
 
--- Target of target: a vertical health bar as wide as the power bar is tall
--- and as tall as the health bar, inside a 1px border, no text. Top-aligned
--- with the target frame, so the two health bars line up.
-local function LayoutTargetTarget(self)
+-- Target of target and pet: a vertical health bar as wide as the power bar
+-- is tall and as tall as the health bar, inside a 1px border, no text.
+-- Top-aligned with the target and player frames, so the health bars line up.
+-- Party pets: as wide as the party power bar is tall, as tall as the party
+-- frame.
+local function LayoutSmall(self, partyPet)
 	local pad = Pixels(self, PADDING)
-	local healthHeight = Snap(self, HEALTH_HEIGHT)
-	local powerHeight = Snap(self, POWER_HEIGHT)
-	self:SetSize(powerHeight + 2 * pad, healthHeight + 2 * pad)
+	if partyPet then
+		local _, height = PartySize(self)
+		self:SetSize(Snap(self, PARTY_POWER_HEIGHT) + 2 * pad, height)
+	else
+		self:SetSize(Snap(self, POWER_HEIGHT) + 2 * pad, Snap(self, HEALTH_HEIGHT) + 2 * pad)
+	end
 
 	local backdrop = self:CreateTexture(nil, 'BACKGROUND')
 	backdrop:SetAllPoints()
@@ -506,20 +511,21 @@ local function Style(self, unit)
 	self:SetScript('OnLeave', OnLeave)
 
 	local party = unit == 'party'
-	local tot = unit == 'targettarget'
+	local partyPet = unit and unit:match('^partypet%d') ~= nil
+	local small = unit == 'targettarget' or unit == 'pet' or partyPet
 	if party then
 		LayoutParty(self)
-	elseif tot then
-		LayoutTargetTarget(self)
+	elseif small then
+		LayoutSmall(self, partyPet)
 	else
 		Layout(self)
 	end
 
 	self.Health.UpdateColor = UpdateHealthColor
 	-- Flat hostile/neutral colours.
-	self.Health.colorReaction = unit == 'target' or tot
+	self.Health.colorReaction = unit == 'target' or unit == 'targettarget'
 
-	if tot then
+	if small then
 		return
 	end
 
