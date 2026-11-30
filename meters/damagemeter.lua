@@ -21,8 +21,9 @@ local _, ns = ...
 -- chat; only out of combat, when the numbers read plain), right-click to
 -- clear all fights after a confirmation, shift-click to collapse or expand.
 --
--- Bars fill the window from the top: 1px black borders shared between
--- neighbours, the class colour darkened like the unit frames' bars, its
+-- Bars fill the window from the top inside its 1px black border, each with
+-- a 1px black line under it (the last one's can be the window's), the class
+-- colour darkened like the unit frames' bars, its
 -- background shaded by BG_SHADE and the text tinted by TEXT_TINT. Your own
 -- bar takes the last row when it would be scrolled or cut off. Mouse wheel
 -- scrolls. Deaths: click a bar for the death recap.
@@ -36,11 +37,11 @@ local _, ns = ...
 
 local GAP = 1 -- physical pixels from the minimap
 local ROW_HEIGHT = 20 -- UI units: the title row, like the chat's tab row
-local BAR_HEIGHT = 16 -- UI units inside the border; the power and XP bars' height
+local BAR_LINE = 1 -- physical pixels of black under each bar and right of its icon
 local TEXT_SIZE = 12
 local TITLE_SIZE = 12 -- the chat tabs'
 local INSET = 4 -- UI units: text from the bar's and the row's left and right edges
-local BACKGROUND = { 0, 0, 0, 0.3 } -- the chat's
+local BACKGROUND = { 0, 0, 0, 0.5 } -- darker than the chat's 0.3
 local FILL_SHADE = 0.55 -- bar fill relative to the class colour
 local NEUTRAL = { 0.5, 0.5, 0.5 } -- bars without a class (creatures)
 local TITLE_COLOR = 'ffd100' -- like the selected chat tab
@@ -152,6 +153,12 @@ body:EnableMouseWheel(true)
 local background = body:CreateTexture(nil, 'BACKGROUND')
 background:SetAllPoints()
 background:SetColorTexture(unpack(BACKGROUND))
+-- The window's border, sized in LayoutRows.
+local edges = {}
+for i = 1, 4 do
+	edges[i] = body:CreateTexture(nil, 'BORDER')
+	edges[i]:SetColorTexture(0, 0, 0, 1)
+end
 
 local title = CreateFrame('Button', nil, holder)
 title:RegisterForClicks('LeftButtonUp', 'RightButtonUp')
@@ -172,7 +179,7 @@ titleText:SetWordWrap(false)
 local rows = {}
 local offset = 0 -- rows scrolled past
 local visible = 0 -- rows that fit
-local rowPixels = 0 -- a row's height, borders included
+local rowPixels = 0 -- a bar's height, without its line
 
 local OnRowClick -- Input
 
@@ -180,9 +187,9 @@ local function CreateRow(i)
 	local row = CreateFrame('Button', nil, body)
 	row:RegisterForClicks('LeftButtonUp', 'RightButtonUp')
 
-	local border = row:CreateTexture(nil, 'BACKGROUND', nil, -8)
-	border:SetAllPoints()
-	border:SetColorTexture(0, 0, 0, 1)
+	local line = row:CreateTexture(nil, 'BACKGROUND', nil, -8)
+	line:SetAllPoints()
+	line:SetColorTexture(0, 0, 0, 1)
 	row.bg = row:CreateTexture(nil, 'BACKGROUND', nil, -7)
 	row.icon = row:CreateTexture(nil, 'ARTWORK')
 	row.icon:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
@@ -212,37 +219,53 @@ local function CreateRow(i)
 	return row
 end
 
--- The bar and its background start right of the icon, past a shared border,
--- when there is one.
+-- The bar and its background leave the line below, and start right of the
+-- icon, past a line, when there is one.
 local function PlaceInner(row, withIcon)
 	local px = ns.Pixels(body, 1)
-	local left = px
+	local left = 0
 	if withIcon then
-		left = (rowPixels - 1) * px
-		row.icon:SetSize((rowPixels - 2) * px, (rowPixels - 2) * px)
-		row.icon:SetPoint('TOPLEFT', px, -px)
+		left = (rowPixels + BAR_LINE) * px
+		row.icon:SetSize(rowPixels * px, rowPixels * px)
+		row.icon:SetPoint('TOPLEFT')
 	end
 	row.icon:SetShown(withIcon)
 	for _, inner in ipairs({ row.bg, row.bar }) do
 		inner:ClearAllPoints()
-		inner:SetPoint('TOPLEFT', left, -px)
-		inner:SetPoint('BOTTOMRIGHT', -px, px)
+		inner:SetPoint('TOPLEFT', left, 0)
+		inner:SetPoint('BOTTOMRIGHT', 0, BAR_LINE * px)
 	end
 end
 
--- As many rows as fit, each sharing its top border with the one above.
+-- The border, and as many rows as fit inside it.
 local function LayoutRows()
 	local px = ns.Pixels(body, 1)
-	rowPixels = math.max(1, math.floor(BAR_HEIGHT / px + 0.5)) + 2
-	local height = math.floor(body:GetHeight() / px + 0.5)
-	visible = math.max(0, math.floor((height - 1) / (rowPixels - 1)))
+	local top, bottom, left, right = unpack(edges)
+	top:SetPoint('TOPLEFT')
+	top:SetPoint('TOPRIGHT')
+	top:SetHeight(px)
+	bottom:SetPoint('BOTTOMLEFT')
+	bottom:SetPoint('BOTTOMRIGHT')
+	bottom:SetHeight(px)
+	left:SetPoint('TOPLEFT')
+	left:SetPoint('BOTTOMLEFT')
+	left:SetWidth(px)
+	right:SetPoint('TOPRIGHT')
+	right:SetPoint('BOTTOMRIGHT')
+	right:SetWidth(px)
+
+	-- The minimap is as tall as a whole number of rows (ns.layout.MeterPixels).
+	rowPixels = ns.layout.MeterBarPixels(body)
+	local height = math.floor(body:GetHeight() / px + 0.5) - 2
+	-- The last bar's line may be the window's bottom border.
+	visible = math.max(0, math.floor((height + 1) / (rowPixels + BAR_LINE)))
 	for i = 1, visible do
 		local row = rows[i] or CreateRow(i)
-		local y = -(i - 1) * (rowPixels - 1) * px
+		local y = -(1 + (i - 1) * (rowPixels + BAR_LINE)) * px
 		row:ClearAllPoints()
-		row:SetPoint('TOPLEFT', body, 'TOPLEFT', 0, y)
-		row:SetPoint('TOPRIGHT', body, 'TOPRIGHT', 0, y)
-		row:SetHeight(rowPixels * px)
+		row:SetPoint('TOPLEFT', body, 'TOPLEFT', px, y)
+		row:SetPoint('TOPRIGHT', body, 'TOPRIGHT', -px, y)
+		row:SetHeight((rowPixels + BAR_LINE) * px)
 		PlaceInner(row, row.icon:IsShown())
 	end
 	for i = visible + 1, #rows do

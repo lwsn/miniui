@@ -50,6 +50,22 @@ function ns.layout.MainPixels(frame)
 	return ns.layout.GridPixels(frame, ns.layout.mainColumns)
 end
 
+-- The damage meter's window is as tall as the minimap and the chat: a whole
+-- number of bars, each with a 1px line under it, inside a 1px border (the
+-- last bar's line is the bottom border). The minimap is square at this
+-- size, about action bar 1's width; the meter's width takes the difference.
+ns.layout.meterBarHeight = 16 -- UI units; the power and XP bars' height
+ns.layout.meterRows = 11
+
+function ns.layout.MeterBarPixels(frame)
+	return math.max(1, math.floor(ns.layout.meterBarHeight / ns.Pixels(frame, 1) + 0.5))
+end
+
+-- The window's (and minimap's and chat's) height in pixels, border included.
+function ns.layout.MeterPixels(frame)
+	return ns.layout.meterRows * (ns.layout.MeterBarPixels(frame) + 1) + 1
+end
+
 -- Player and target frame width in pixels: action bar 1's width, or wider if
 -- either frame's aura columns need it: icons within a block share their 1px
 -- edge, and the buff and debuff blocks are at least 1px apart. Both frames

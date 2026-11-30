@@ -30,7 +30,10 @@ Blizzard_GamepadActionBars ("Camelot").
 - Borders are 1px black. Neighbouring buttons share a border
   (`ns.layout.buttonSpacing = -1`). Separate groups get a 1px gap.
 - Sizes come from `ns.layout` in `core.lua`. `healthHeight` drives the action
-  button size (`ns.layout.ButtonPixels`, `GridPixels`) and the minimap width.
+  button size (`ns.layout.ButtonPixels`, `GridPixels`). The square
+  minimap's side (and the chat's and damage meter's height) is
+  `ns.layout.meterRows` meter bars (`MeterPixels`); the meter's width takes
+  up the difference.
   The cast bar height is health minus power minus 1px, so frames line up with
   the bars.
 

@@ -5,6 +5,7 @@ local addonName, ns = ...
 --   /way 45.2 61.8                in the current zone
 --   /way Tanaris 52 28            in a zone by name (case-insensitive)
 --   /way 45 61 52 28 60 40        a route (commas optional: /way 45,61 52,28)
+--   /way recalc                   switches to the nearest point of the route
 --   /way                          clears it
 -- A route sets the nearest point first. A few seconds after arriving there it
 -- moves on to whichever remaining point is then nearest. Another /way adds to
@@ -257,7 +258,21 @@ end)
 ---------------------------------------------------------------------------
 -- Slash command
 
-local USAGE = 'usage: /way [zone] x y [x y ...], or /way to clear'
+local USAGE = 'usage: /way [zone] x y [x y ...], /way recalc, or /way to clear'
+
+-- The current point goes back into the pool (unless it's been reached and
+-- the switch is pending) and the nearest one is set.
+local function Recalc()
+	if not route.current then
+		Print('no route')
+		return
+	end
+	if not route.arrived then
+		table.insert(route.remaining, route.current)
+		route.step = route.step - 1
+	end
+	SetPoint(TakeNearest())
+end
 
 local function Way(msg)
 	msg = (msg or ''):gsub(',', ' '):match('^%s*(.-)%s*$')
@@ -265,6 +280,9 @@ local function Way(msg)
 		Stop()
 		C_Map.ClearUserWaypoint()
 		Print('waypoint cleared')
+		return
+	elseif msg:lower() == 'recalc' then
+		Recalc()
 		return
 	end
 
@@ -324,10 +342,10 @@ local function Way(msg)
 		return
 	end
 	if route.current then
-		table.insert(route.remaining, route.current)
-		route.step = route.step - 1
+		Recalc()
+	else
+		SetPoint(TakeNearest())
 	end
-	SetPoint(TakeNearest())
 end
 
 SLASH_MINIUI_WAY1 = '/way'

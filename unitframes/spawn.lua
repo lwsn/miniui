@@ -49,4 +49,54 @@ oUF:Factory(function(self)
 		partyPet:SetParent(party)
 		partyPet:SetPoint('TOPRIGHT', party, 'TOPLEFT', -px, -(i - 1) * (height + px))
 	end
+
+	-- Raid: headers per raid size, the game showing the ones that fit (also
+	-- in combat); see RaidSize in style.lua. All start where the party
+	-- column does, 1px apart. Up to 10, one column sorted by group. Above
+	-- that, a header per group in two columns: odd groups left, even right,
+	-- each group in its own five slots.
+	local function Raid(name, kind, visibility, x, y, group)
+		local w, h = ns.unitframes.RaidSize(UIParent, kind)
+		local raid = self:SpawnHeader(name, nil,
+			'showRaid', true,
+			'groupBy', 'GROUP',
+			'groupingOrder', '1,2,3,4,5,6,7,8',
+			'groupFilter', group or '1,2,3,4,5,6,7,8',
+			'point', 'TOP',
+			'yOffset', -px,
+			'oUF-initialConfigFunction', ('self:SetWidth(%.6f) self:SetHeight(%.6f)'):format(w, h)
+		)
+		raid:SetVisibility('custom ' .. visibility)
+		raid:SetPoint('TOPLEFT', party, 'TOPLEFT', x * (w + px), -y * (h + px))
+	end
+	Raid('miniuiRaidSmall', 'small', '[@raid11,exists] hide; [group:raid] show; hide', 0, 0)
+	local sizes = {
+		{ 'Medium', 4, '[@raid21,exists] hide; [@raid11,exists] show; hide' },
+		{ 'Large', 8, '[@raid21,exists] show; hide' },
+	}
+	for _, size in ipairs(sizes) do
+		local kind, groups, visibility = unpack(size)
+		for g = 1, groups do
+			local column, block = (g - 1) % 2, math.floor((g - 1) / 2)
+			Raid('miniuiRaid' .. kind .. g, kind:lower(), visibility, column, block * 5, tostring(g))
+		end
+	end
+
+	-- Blizzard's raid frames.
+	local hidden = CreateFrame('Frame')
+	hidden:Hide()
+	for _, name in ipairs({ 'CompactRaidFrameManager', 'CompactRaidFrameContainer' }) do
+		local frame = _G[name]
+		if frame then
+			frame:SetParent(hidden)
+		end
+	end
+
+	-- Boss frames: party's mirror image, a column under the target frame,
+	-- right edges aligned, 1px apart. Each shows while its boss exists.
+	local right = (1 + ns.layout.UnitFramePixels(UIParent)) * px
+	for i = 1, MAX_BOSS_FRAMES or 5 do
+		local boss = self:Spawn('boss' .. i)
+		boss:SetPoint('TOPRIGHT', bar, 'BOTTOMRIGHT', right, -px - (i - 1) * (height + px))
+	end
 end)

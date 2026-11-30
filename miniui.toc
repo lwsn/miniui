@@ -29,6 +29,7 @@ chat\chat.lua
 chat\format.lua
 chat\history.lua
 meters\damagemeter.lua
+chat\indicators.lua
 tracker\core.lua
 tracker\scenario.lua
 tracker\quests.lua

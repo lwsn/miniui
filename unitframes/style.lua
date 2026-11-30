@@ -321,17 +321,55 @@ end
 -- Party frames: the whole frame is as tall as the player's health bar, with a
 -- thin text-less power strip at the bottom and no cast bar. Width and height
 -- are set by the header's secure config (spawn.lua), since members can join
--- in combat; the bars only anchor to the frame's edges.
+-- in combat; the bars only anchor to the frame's edges. Boss frames use the
+-- same layout, mirrored, and size themselves.
 local function PartySize(frame)
 	return Snap(frame, PARTY_WIDTH), Snap(frame, HEALTH_HEIGHT)
 end
 
-local function LayoutParty(self)
+-- Raid frames, by raid size (spawn.lua; the header's name says which,
+-- e.g. miniuiRaidLarge5):
+--   small (up to 10): party frames, the party column continued
+--   medium (11-20): party layout in two columns that together are as wide
+--     as the player frame, odd groups left, even right
+--   large (21-40): the same columns, each frame as tall as the player's
+--     power bar, health and name only
+local RAID_KINDS = { Small = 'small', Medium = 'medium', Large = 'large' }
+local NAME_LENGTH = { party = 16, boss = 16, small = 16, medium = 8, large = 12 }
+
+local function RaidSize(frame, kind)
+	if kind == 'small' then
+		return PartySize(frame)
+	end
+	local width = Pixels(frame, math.floor((ns.layout.UnitFramePixels(frame) - 1) / 2))
+	if kind == 'medium' then
+		return width, Snap(frame, HEALTH_HEIGHT)
+	end
+	return width, Snap(frame, POWER_HEIGHT)
+end
+
+-- bare: health and name only (large raids).
+local function LayoutParty(self, bare)
 	local pad = Pixels(self, PADDING)
 
 	local backdrop = self:CreateTexture(nil, 'BACKGROUND')
 	backdrop:SetAllPoints()
 	backdrop:SetColorTexture(0, 0, 0, 0.8)
+
+	if bare then
+		local Health = CreateBar(self)
+		Point(self, Health, 'TOPLEFT', pad, -pad)
+		Point(self, Health, 'BOTTOMRIGHT', -pad, pad)
+		self.Health = Health
+
+		local name = CreateText(Health, 11, 'semibold')
+		Point(self, name, 'LEFT', 4, 0)
+		Point(self, name, 'RIGHT', -4, 0)
+		Justify(self, name, 'LEFT')
+		name:SetWordWrap(false)
+		self.NameText = name
+		return
+	end
 
 	local Power = CreateBar(self)
 	Point(self, Power, 'BOTTOMLEFT', pad, pad)
@@ -358,8 +396,6 @@ local function LayoutParty(self)
 	Health.Text = hp
 	Point(self, name, 'RIGHT', hp, 'LEFT', -6, 0) -- up to the health text
 
-	-- Out of range members fade.
-	self.Range = { insideAlpha = 1, outsideAlpha = 0.5 }
 end
 
 -- Target of target and pet: a vertical health bar as wide as the power bar
@@ -450,6 +486,9 @@ local function AddPredictions(self)
 	over:SetWidth(Pixels(self, 1))
 	Health.OverDamageAbsorbIndicator = over
 
+	LiftText(Health)
+	if not Power then return end -- large raid frames
+
 	-- Grows back from the end of the power fill, over what will be spent.
 	local cost = CreateFrame('StatusBar', nil, Power)
 	cost:SetStatusBarTexture(TEXTURE)
@@ -459,7 +498,6 @@ local function AddPredictions(self)
 	Point(self, cost, 'RIGHT', Power:GetStatusBarTexture(), 'RIGHT')
 	Power.CostPrediction = cost
 
-	LiftText(Health)
 	LiftText(Power)
 end
 
@@ -511,9 +549,18 @@ local function Style(self, unit)
 	self:SetScript('OnLeave', OnLeave)
 
 	local party = unit == 'party'
+	local boss = unit and unit:match('^boss%d') ~= nil
+	local parent = self:GetParent()
+	local parentName = parent and parent:GetName()
+	local raid = unit == 'raid' and parentName and RAID_KINDS[parentName:match('^miniuiRaid(%a+)') or '']
 	local partyPet = unit and unit:match('^partypet%d') ~= nil
 	local small = unit == 'targettarget' or unit == 'pet' or partyPet
-	if party then
+	if party or raid then
+		LayoutParty(self, raid == 'large')
+		-- Out of range members fade.
+		self.Range = { insideAlpha = 1, outsideAlpha = 0.5 }
+	elseif boss then
+		self:SetSize(PartySize(self))
 		LayoutParty(self)
 	elseif small then
 		LayoutSmall(self, partyPet)
@@ -523,7 +570,7 @@ local function Style(self, unit)
 
 	self.Health.UpdateColor = UpdateHealthColor
 	-- Flat hostile/neutral colours.
-	self.Health.colorReaction = unit == 'target' or unit == 'targettarget'
+	self.Health.colorReaction = unit == 'target' or unit == 'targettarget' or boss
 
 	if small then
 		return
@@ -536,15 +583,21 @@ local function Style(self, unit)
 	end
 	AddPredictions(self)
 
-	self.Power.frequentUpdates = true
-	self.Power.colorDisconnected = true
-	self.Power.colorTapping = true
-	self.Power.colorPower = true
-	self.Power.PostUpdateColor = PostUpdatePowerColor
+	if self.Power then
+		self.Power.frequentUpdates = true
+		self.Power.colorDisconnected = true
+		self.Power.colorTapping = true
+		self.Power.colorPower = true
+		self.Power.PostUpdateColor = PostUpdatePowerColor
+	end
 
-	self:Tag(self.NameText, ('[miniui:namecolor][miniui:name(%d)]'):format(party and 16 or 22))
-	self:Tag(self.Health.Text, '[miniui:health]')
-	if not party then
+	local compact = party or boss or raid
+	local length = NAME_LENGTH[raid or (boss and 'boss') or (party and 'party')] or 22
+	self:Tag(self.NameText, ('[miniui:namecolor][miniui:name(%d)]'):format(length))
+	if self.Health.Text then
+		self:Tag(self.Health.Text, '[miniui:health]')
+	end
+	if not compact then
 		self:Tag(self.Power.Text, '[perpp]')
 		self:Tag(self.LevelText, '[miniui:level]')
 	end
@@ -600,6 +653,7 @@ oUF:RegisterStyle('miniui', Style)
 ns.unitframes = {
 	Layout = Layout,
 	PartySize = PartySize,
+	RaidSize = RaidSize,
 	CreateBar = CreateBar, -- nameplates
 	UpdateHealthColor = UpdateHealthColor,
 	ApplyCastColors = ApplyCastColors,

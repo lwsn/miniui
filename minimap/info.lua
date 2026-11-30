@@ -3,6 +3,7 @@ local _, ns = ...
 -- Text around the minimap: a row above it like the chat's tabs, with the
 -- zone name on the left and player coordinates on the right; over the map,
 -- the clock (HH:MM, local time) bottom left and durability bottom right.
+-- Clicking the clock opens the calendar.
 -- Outlined, since it's drawn over the map and the world. Same size as the
 -- tracking bar text. A small envelope icon in the top right corner shows while there's
 -- unread mail.
@@ -71,6 +72,18 @@ zone:SetJustifyH('LEFT')
 
 local clock = Text()
 clock:SetPoint('BOTTOMLEFT', INSET, INSET)
+
+-- Takes the mouse over the text only, like the durability below.
+local clockButton = CreateFrame('Button', nil, overlay)
+clockButton:SetAllPoints(clock)
+clockButton:SetScript('OnClick', function()
+	if ToggleCalendar then
+		ToggleCalendar()
+	else
+		C_AddOns.LoadAddOn('Blizzard_Calendar')
+		if Calendar_Toggle then Calendar_Toggle() end
+	end
+end)
 
 local durability = Text()
 durability:SetPoint('BOTTOMRIGHT', -INSET, INSET)

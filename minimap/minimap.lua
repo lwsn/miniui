@@ -1,6 +1,7 @@
 local _, ns = ...
 
--- Square minimap with a 1px black border, as wide as action bar 1, right of
+-- Square minimap with a 1px black border, as tall as the damage meter's
+-- rows (ns.layout.MeterPixels; about action bar 1's width), right of
 -- action bar 3 and bottom-aligned with it: the chat's mirror image
 -- (chat/chat.lua). If that would run into the bag buttons (small screens),
 -- it stands on them instead, right edges aligned. Damage meters will go
@@ -37,7 +38,7 @@ local placing = false
 local function Place()
 	placing = true
 	local px = ns.Pixels(holder, 1)
-	local outer = ns.layout.MainPixels(holder) -- action bar 1's width, border included
+	local outer = ns.layout.MeterPixels(holder) -- border included
 	local size = outer - 2
 
 	local bar3 = ns.actionbar and ns.actionbar.bar3
