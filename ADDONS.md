@@ -11,7 +11,9 @@ entries are needs with no addon picked yet.
 - [x] Loot browser: dungeons, raids, factions, professions → NeedRoll
 - [x] Layer display and swapping → LayerSwap
 - [x] Lua error capture → BugGrabber + BugSack
-- [x] Item upgrade value in tooltips → Pawn
+- [x] Item upgrade value in tooltips → Pawn (its scales also fill equipment
+      sets with the best owned gear: a scale dropdown in the New Set dialog
+      and refresh buttons on scale-named sets, `utility/gear.lua`)
 - [x] Auction house scan and prices → Auctionator
 - [x] Remaining DoT damage estimate → DoesItDie (drawn on miniui's target
       frame and nameplates through its API, `unitframes/dotprediction.lua`;

@@ -103,7 +103,10 @@ Blizzard_GamepadActionBars ("Camelot").
   restart.
 - Dev tools: `/mfonts` (font sampler), `/mtest` (unit frame colour grid; uses
   the real `Layout` and colour functions), `/mtip` (the last unit tooltip's
-  lines as Blizzard made them, markup escaped).
+  lines as Blizzard made them, markup escaped), `/framedump [path|seconds]`
+  (a frame tree with names, parent keys, anchors, fields and methods, saved
+  to `miniuiDevDB.framedump` on `/rl`; a number dumps the window under the
+  mouse after that many seconds).
 - Lua errors: BugGrabber saves them to
   `../../../WTF/Account/MINIMIZED/SavedVariables/!BugGrabber.lua` (message,
   stack, locals, time, count). Saved variables are written on reload or
