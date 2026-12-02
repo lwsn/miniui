@@ -602,6 +602,10 @@ local function Style(self, unit)
 		self:Tag(self.LevelText, '[miniui:level]')
 	end
 
+	if party or raid == 'small' then
+		ns.auras.AttachParty(self, self.Health)
+	end
+
 	if unit == 'target' then
 		ns.auras.AttachTarget(self)
 	elseif unit == 'player' then

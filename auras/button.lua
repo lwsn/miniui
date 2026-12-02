@@ -68,11 +68,18 @@ end
 -- Button initializer, shared by unit frame and standalone containers.
 -- Signature matches oUF's CreateButton override: (element, options, button).
 -- Options used: width, height, mirrored, overlap, edgeColor, dispelBorder,
--- cancelButton, disableMouse.
+-- cancelButton, disableMouse, noText (no timer or stack count).
 function ns.auras.InitButton(element, options, button)
 	local width, height = options.width, options.height
 	button:SetSize(width, height)
 	button:EnableMouse(not options.disableMouse)
+	if options.disableMouse then
+		-- No motion either (no tooltip), and an empty hit area in case the
+		-- client turns the mouse back on.
+		button:SetMouseMotionEnabled(false)
+		button:SetMouseClickEnabled(false)
+		button:SetHitRectInsets(width, width, height, height)
+	end
 	button:SetTooltipAnchorPoint('ANCHOR_CURSOR', 0, 0)
 
 	local px = ns.Pixels(button, 1)
@@ -142,6 +149,13 @@ function ns.auras.InitButton(element, options, button)
 	elapsed:SetStatusBarColor(unpack(ELAPSED_COLOR))
 	button.Elapsed = elapsed
 	button:SetDurationBar(elapsed, { direction = ELAPSED, interpolation = INTERPOLATION })
+
+	if options.noText then
+		if PixelUtil.SetRoundLayoutToNearestPixelRecursively then
+			PixelUtil.SetRoundLayoutToNearestPixelRecursively(button, true)
+		end
+		return
+	end
 
 	-- Above the elapsed bar.
 	local overlay = CreateFrame('Frame', nil, button)

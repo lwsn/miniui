@@ -64,3 +64,51 @@ function ns.auras.AttachTarget(self)
 	Block(self, 'LEFT', 'LEFT', columns.debuffs, 'HARMFUL|PLAYER', { dispelBorder = true })
 	Block(self, 'RIGHT', 'LEFT', columns.buffs, 'HELPFUL|PLAYER', {})
 end
+
+-- Party (and small raid) frames: tiny icons with the elapsed bar (no timer
+-- or stacks) inside the health bar, over the texts. Your buffs on the member
+-- in the top-left corner, debuffs you can dispel in the top-right, ringed in
+-- their dispel type's colour; both inset from the bar's edges. No mouse, so
+-- clicks and the frame's tooltip still reach the frame (click casting).
+local TINY_WIDTH, TINY_HEIGHT = 16, 8 -- UI units, snapped
+local INSET = 2 -- pixels from the health bar's edges
+
+local function Tiny(self, bar, side, filter, max, options)
+	local px = ns.Pixels(self, 1)
+	local width, height = ns.Snap(self, TINY_WIDTH), ns.Snap(self, TINY_HEIGHT)
+	local spacing = ns.Pixels(self, OVERLAP)
+	local limit = max * width + (max - 1) * spacing
+	local inward = side == 'LEFT' and 'RIGHT' or 'LEFT'
+
+	local auras = self:CreateAuras({
+		initialAnchor = 'TOP' .. side,
+		growthX = inward,
+		growthY = 'DOWN',
+		layoutLimit = limit + px,
+	})
+	auras:SetSize(limit, height)
+	local inset = ns.Pixels(self, INSET)
+	auras:SetPoint('TOP' .. side, bar, 'TOP' .. side, side == 'LEFT' and inset or -inset, -inset)
+	auras:SetFrameLevel(bar:GetFrameLevel() + 5) -- over the texts
+	auras:EnableMouse(false)
+	options.width = width
+	options.height = height
+	options.maxFrameCount = max
+	options.disableMouse = true
+	options.noText = true
+	options.layout = { elementSpacing = spacing, lineSpacing = spacing }
+	options.sortMethod = AuraContainerSortMethod.ExpirationOnly
+	options.CreateButton = ns.auras.InitButton
+	auras:AddGroup(filter, options)
+end
+
+function ns.auras.AttachParty(self, bar)
+	Tiny(self, bar, 'LEFT', 'HELPFUL|PLAYER', 6, {
+		sortDirection = AuraContainerSortDirection.Reverse, -- longest first
+	})
+	-- RAID on harmful auras: the ones you can dispel.
+	Tiny(self, bar, 'RIGHT', 'HARMFUL|RAID', 3, {
+		sortDirection = AuraContainerSortDirection.Normal, -- shortest first
+		dispelBorder = true,
+	})
+end
