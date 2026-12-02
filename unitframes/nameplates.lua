@@ -33,6 +33,19 @@ local AURA_MAX = 6
 local MARKER_SIZE = 20 -- UI units
 local MARKER_GAP = 2 -- pixels between the marker and the bar
 
+-- Packing box: the client stacks plates by the plate's size. It is the
+-- health box plus this many pixels around it; debuffs, cast bar and marker
+-- may stick out into neighbouring plates.
+local PAD_X = 3
+local PAD_TOP = 6
+local PAD_BOTTOM = 3
+
+-- Room above and below the health box in the packing box, in frame's units.
+local function PlateExtents(frame)
+	local px = Pixels(frame, 1)
+	return PAD_TOP * px, PAD_BOTTOM * px
+end
+
 -- Edge colour while you have threat on the mob (any UnitThreatSituation
 -- status above 0: pulling ahead of the tank, or it's on you).
 local THREAT = { 0.72, 0.20, 0.16 } -- muted red
@@ -186,7 +199,12 @@ local function Relayout(self)
 	local castHeight = Snap(self, CAST_HEIGHT)
 	local width = Snap(self, WIDTH)
 
+	-- The packing box is taller above than below, so the health box sits
+	-- below the plate's centre by half the difference, floored to a pixel.
+	local above, below = PlateExtents(self)
 	local bars = self.Bars
+	bars:ClearAllPoints()
+	bars:SetPoint('CENTER', self, 'CENTER', 0, math.floor((below - above) / 2 / px) * px)
 	bars:SetSize(width, healthHeight + 2 * px)
 	self.Health:SetAllPoints(bars)
 	PlaceEdges(self.Edges, bars, bars, px)
@@ -235,8 +253,7 @@ local function Style(self)
 	local px = Pixels(self, 1)
 
 	-- Health box, hidden with everything in it on friendly plates.
-	local bars = CreateFrame('Frame', nil, self)
-	bars:SetPoint('CENTER')
+	local bars = CreateFrame('Frame', nil, self) -- placed in Relayout
 	self.Bars = bars
 
 	local Health = ns.unitframes.CreateBar(bars)
@@ -374,9 +391,15 @@ oUF:Factory(function(self)
 	self:SetActiveStyle('miniuiNameplate')
 	local driver = self:SpawnNamePlates('miniuiNameplate')
 	local px = ns.Pixels(UIParent, 1)
-	-- Click area: the health box.
-	driver:SetSize(ns.Snap(UIParent, WIDTH), ns.Snap(UIParent, HEALTH_HEIGHT) + 2 * px)
+	-- Plate size: the packing box (see PlateExtents). Hit test insets trim
+	-- the click area back to the health box. Set after the driver's own (it
+	-- applies them on SetSize/SetCVars).
+	local box = ns.Snap(UIParent, HEALTH_HEIGHT) + 2 * px
+	local above, below = PlateExtents(UIParent)
+	local padX = PAD_X * px
+	driver:SetSize(ns.Snap(UIParent, WIDTH) + 2 * padX, above + box + below)
 	driver:SetCVars(ScaleCVars())
+	C_NamePlateManager.SetNamePlateHitTestInsets(Enum.NamePlateType.Enemy, padX, padX, above, below)
 	driver:SetAddedCallback(function(plate)
 		Relayout(plate)
 		UpdateReaction(plate)
