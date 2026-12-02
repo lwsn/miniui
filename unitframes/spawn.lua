@@ -23,8 +23,8 @@ oUF:Factory(function(self)
 	pet:SetPoint('TOPRIGHT', player, 'TOPLEFT', -ns.Pixels(pet, 1), 0)
 
 	-- Party: a column under the player frame, left edges aligned, the first
-	-- member's top level with the pet bar / leave-vehicle button (1px below
-	-- bar 1). 1px apart. Sized in the secure config
+	-- member's top level with the cooldown timeline (1px below bar 1).
+	-- 1px apart. Sized in the secure config
 	-- so members joining in combat still get the right size.
 	local px = ns.Pixels(UIParent, 1)
 	local width, height = ns.unitframes.PartySize(UIParent)

@@ -50,6 +50,14 @@ function ns.layout.MainPixels(frame)
 	return ns.layout.GridPixels(frame, ns.layout.mainColumns)
 end
 
+-- Cooldown timeline below bar 1 (actionbars/cooldowns.lua): icon height in
+-- UI units. Its pixel height, border included, is CooldownPixels.
+ns.layout.cooldownHeight = 23
+
+function ns.layout.CooldownPixels(frame)
+	return math.max(1, math.floor(ns.layout.cooldownHeight / ns.Pixels(frame, 1) + 0.5)) + 2
+end
+
 -- The damage meter's window is as tall as the minimap and the chat: a whole
 -- number of bars, each with a 1px line under it, inside a 1px border (the
 -- last bar's line is the bottom border). The minimap is square at this

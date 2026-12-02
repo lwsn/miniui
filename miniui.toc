@@ -22,6 +22,7 @@ actionbars\actionbars.lua
 actionbars\combopoints.lua
 actionbars\stance.lua
 actionbars\petbar.lua
+actionbars\cooldowns.lua
 bags\bags.lua
 bags\sets.lua
 unitframes\unitframes.xml

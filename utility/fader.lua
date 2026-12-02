@@ -4,7 +4,8 @@ local _, ns = ...
 -- in combat; faded frames keep working (clicks, keybinds).
 --
 --   player frame: 10% at full health, no target, out of combat, not casting
---   action bar 1: 10% with no target, out of combat
+--   action bar 1 and the cooldown timeline below it: 10% with no target, out
+--   of combat
 --
 -- Health is a hidden value on this client, so "full health" can't be tested
 -- in Lua. Instead the client evaluates an opacity curve over health % (1 below
@@ -71,6 +72,12 @@ local FADERS = {
 	},
 	{
 		frame = function() return ns.actionbar end,
+		visible = function()
+			return state.combat or state.target
+		end,
+	},
+	{
+		frame = function() return ns.cooldownbar end,
 		visible = function()
 			return state.combat or state.target
 		end,
