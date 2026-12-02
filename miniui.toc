@@ -23,6 +23,7 @@ actionbars\combopoints.lua
 actionbars\stance.lua
 actionbars\petbar.lua
 bags\bags.lua
+bags\sets.lua
 unitframes\unitframes.xml
 auras\player.lua
 auras\procs.lua
