@@ -12,14 +12,15 @@ local _, ns = ...
 -- AddMessage would taint it, and its secret-value checks would then fail).
 -- After each AddMessage, a hook rewrites the line just stored in the
 -- window's history; the window draws it on its next update, so the
--- original never shows. Secret (protected) lines aren't readable and keep
+-- original never shows. Secret lines (in combat) go through the same
+-- pattern replacements under pcall; if the client refuses, they keep
 -- Blizzard's format. Restored scrollback was already rewritten when saved.
 
 local COMBAT_LOG = 'ChatFrame2'
 local NUM_WINDOWS = NUM_CHAT_WINDOWS or (Constants.ChatFrameConstants and Constants.ChatFrameConstants.MaxChatWindows) or 10
 
 -- Channel links whose label is dropped: the line's colour says it all.
-local SILENT = { GUILD = true, PARTY = true, RAID = true }
+local SILENT = { 'GUILD', 'PARTY', 'RAID' }
 
 -- " says: " / " yells: ", from the client's own (localized) strings.
 local function Verb(format)
@@ -32,20 +33,16 @@ local function Verb(format)
 end
 local VERBS = { Verb(CHAT_SAY_GET), Verb(CHAT_YELL_GET) }
 
-local function Channel(link, label)
-	if SILENT[link] then
-		return ''
-	end
-	-- "[1. General - Elwynn Forest]" -> "1."
-	local number = label:match('^%[(%d+)%.')
-	if number then
-		return ('|Hchannel:%s|h%s.|h '):format(link, number)
-	end
-end
-
+-- Pattern replacements only, no callbacks: lines are secret in combat
+-- (encounters, M+, rated PvP), and a secret capture handed to Lua code
+-- can't be looked up or compared. gsub itself may still run on them.
 local function Rewrite(message)
 	-- Channel labels, with the space after them.
-	message = message:gsub('|Hchannel:([^|]+)|h(%[.-%])|h ', Channel)
+	for _, link in ipairs(SILENT) do
+		message = message:gsub('|Hchannel:' .. link .. '|h%[.-%]|h ', '')
+	end
+	-- "[1. General - Elwynn Forest]" -> "1."
+	message = message:gsub('|Hchannel:([^|]+)|h%[(%d+)%..-%]|h ', '|Hchannel:%1|h%2.|h ')
 	-- Brackets around player and Battle.net names.
 	message = message:gsub('(|Hplayer:.-|h)%[(.-)%]|h', '%1%2|h')
 	message = message:gsub('(|HBNplayer:.-|h)%[(.-)%]|h', '%1%2|h')
@@ -66,7 +63,13 @@ local function OnAddMessage(frame)
 	end
 	done[entry] = true
 	local message = entry.message
-	if type(message) == 'string' and not (issecretvalue and issecretvalue(message)) then
+	if issecretvalue and issecretvalue(message) then
+		-- Readable or not, the string functions may still accept it.
+		local ok, rewritten = pcall(Rewrite, message)
+		if ok then
+			entry.message = rewritten
+		end
+	elseif type(message) == 'string' then
 		entry.message = Rewrite(message)
 	end
 end
