@@ -29,6 +29,12 @@ local WINDOWS = {
 	'WardrobeFrame', 'TransmogFrame', 'QuickKeybindFrame', 'ClickBindingFrame',
 }
 
+-- Windows whose tabs are full-size frames of their own, covering the window
+-- and taking the mouse, each with its own title bar. They drag the window.
+local PANES = {
+	LFGParentFrame = { 'LFGListingFrame', 'LFGBrowseFrame', 'LFGWhoListFrame' },
+}
+
 local moved = {} -- frame -> { left, top } while moved and shown
 local pending = false -- set up skipped in combat
 
@@ -110,27 +116,40 @@ local function Setup(name)
 
 	local down = function(_, button) StartDrag(frame, button) end
 	local up = function() StopDrag(frame) end
+	local function Hook(handle)
+		if not (handle and handle.HookScript) then return end
+		if handle ~= frame then
+			handle:EnableMouse(true)
+		end
+		handle:HookScript('OnMouseDown', down)
+		handle:HookScript('OnMouseUp', up)
+	end
 	-- Newer windows have a title bar (or header) on top that takes the mouse.
 	-- Only the title bar: the world map's BorderFrame covers the whole map.
 	local border = frame.BorderFrame
-	local handles = { frame, frame.TitleContainer, border and border.TitleContainer, frame.Header }
-	for i = 1, 4 do
-		local handle = handles[i]
-		if handle and handle.HookScript then
-			if handle ~= frame then
-				handle:EnableMouse(true)
-			end
-			handle:HookScript('OnMouseDown', down)
-			handle:HookScript('OnMouseUp', up)
+	Hook(frame)
+	Hook(frame.TitleContainer)
+	Hook(border and border.TitleContainer)
+	Hook(frame.Header)
+	local titles = { frame.TitleContainer }
+	for _, paneName in ipairs(PANES[name] or {}) do
+		local pane = _G[paneName]
+		if type(pane) == 'table' then
+			Hook(pane)
+			Hook(pane.TitleContainer)
+			titles[#titles + 1] = pane.TitleContainer
 		end
 	end
 	frame:HookScript('OnHide', OnHide)
 
 	-- A title bar that now takes the mouse may cover the close button.
 	local close = frame.CloseButton or frame.ClosePanelButton or _G[name .. 'CloseButton']
-	local title = frame.TitleContainer
-	if close and title and not close:IsProtected() and close:GetFrameLevel() <= title:GetFrameLevel() then
-		close:SetFrameLevel(title:GetFrameLevel() + 2)
+	if close and not close:IsProtected() then
+		for _, title in ipairs(titles) do
+			if close:GetFrameLevel() <= title:GetFrameLevel() then
+				close:SetFrameLevel(title:GetFrameLevel() + 2)
+			end
+		end
 	end
 end
 

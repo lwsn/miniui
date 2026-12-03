@@ -6,12 +6,12 @@ entries are needs with no addon picked yet.
 
 ## In use
 
-- [x] Quest givers, objectives and turn-ins on the map → Questie (with QuestieDB)
-- [x] Seamless world map → OpenMap
-- [x] Loot browser: dungeons, raids, factions, professions → NeedRoll
-- [x] Layer display and swapping → LayerSwap
+- [x] Quest givers, objectives and turn-ins on the map → [Questie](https://www.curseforge.com/wow/addons/questie/files/all?page=1&pageSize=20&gameVersionTypeId=88568&showAlphaFiles=hide) (with [QuestieDB](https://www.curseforge.com/wow/addons/questiedb/files/all?page=1&pageSize=20&gameVersionTypeId=88568&showAlphaFiles=hide))
+- [x] Seamless world map → [OpenMap](https://www.curseforge.com/wow/addons/openmap/files/all?page=1&pageSize=20&gameVersionTypeId=88568&showAlphaFiles=hide)
+- [x] Loot browser: dungeons, raids, factions, professions → [NeedRoll](https://www.curseforge.com/wow/addons/needroll/files/all?page=1&pageSize=20&gameVersionTypeId=88568&showAlphaFiles=hide)
+- [x] Layer display and swapping → [LayerSwap](https://www.curseforge.com/wow/addons/layer/files/all?page=1&pageSize=20&gameVersionTypeId=88568&showAlphaFiles=hide)
 - [x] Lua error capture → BugGrabber + BugSack
-- [x] Item upgrade value in tooltips → Pawn (its scales also fill equipment
+- [x] Item upgrade value in tooltips → [Pawn](https://www.curseforge.com/wow/addons/pawn/files/all?page=1&pageSize=20&gameVersionTypeId=88568&showAlphaFiles=hide) (its scales also fill equipment
       sets with the best owned gear: a scale dropdown in the New Set dialog
       and refresh buttons on scale-named sets, `utility/gear.lua`)
 - [x] Auction house scan and prices → Auctionator
