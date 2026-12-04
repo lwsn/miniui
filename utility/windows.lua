@@ -36,7 +36,7 @@ local PANES = {
 }
 
 local moved = {} -- frame -> { left, top } while moved and shown
-local pending = false -- set up skipped in combat
+local SetupAll -- defined below; Setup reruns it after combat
 
 local function Locked(frame)
 	return InCombatLockdown() and frame:IsProtected()
@@ -108,7 +108,7 @@ local function Setup(name)
 	if type(frame) ~= 'table' or frame.miniuiMovable then return end
 	if frame.IsForbidden and frame:IsForbidden() then return end
 	if Locked(frame) then
-		pending = true
+		ns.RunOutOfCombat(SetupAll)
 		return
 	end
 	frame.miniuiMovable = true
@@ -153,8 +153,7 @@ local function Setup(name)
 	end
 end
 
-local function SetupAll()
-	pending = false
+function SetupAll()
 	for _, name in ipairs(WINDOWS) do
 		Setup(name)
 	end
@@ -171,14 +170,7 @@ end
 local events = CreateFrame('Frame')
 events:RegisterEvent('PLAYER_LOGIN')
 events:RegisterEvent('ADDON_LOADED')
-events:RegisterEvent('PLAYER_REGEN_ENABLED')
 events:SetScript('OnEvent', function(_, event)
-	if event == 'PLAYER_REGEN_ENABLED' then
-		if pending then
-			SetupAll()
-		end
-		return
-	end
 	if event == 'PLAYER_LOGIN' then
 		if UpdateUIPanelPositions then
 			hooksecurefunc('UpdateUIPanelPositions', PlaceAll)

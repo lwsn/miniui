@@ -13,6 +13,7 @@ local _, ns = ...
 
 local NUM = NUM_PET_ACTION_SLOTS or 10
 local AUTOCAST = { 0.85, 0.7, 0.25 } -- border colour while autocast is on
+local UNUSABLE = ns.colors.icon.UNUSABLE -- with desaturation, as on the action bars
 
 local EXIT_ICON = [[Interface\Vehicles\UI-Vehicles-Button-Exit-Up]]
 
@@ -22,9 +23,6 @@ local bar1 = ns.actionbar
 
 local petbar = CreateFrame('Frame', 'miniuiPetBar', UIParent, 'SecureHandlerStateTemplate')
 local buttons = {}
-
-local hidden = CreateFrame('Frame')
-hidden:Hide()
 
 -- Display -------------------------------------------------------------------------
 
@@ -43,7 +41,11 @@ local function UpdateButton(button)
 
 	local usable = GetPetActionSlotUsable and GetPetActionSlotUsable(button.index)
 	button.icon:SetDesaturated(usable == false)
-	button.icon:SetVertexColor(usable == false and 0.45 or 1, usable == false and 0.45 or 1, usable == false and 0.45 or 1)
+	if usable == false then
+		button.icon:SetVertexColor(UNUSABLE[1], UNUSABLE[2], UNUSABLE[3])
+	else
+		button.icon:SetVertexColor(1, 1, 1)
+	end
 
 	if autoCastAllowed and autoCastEnabled then
 		button.plate:SetColorTexture(AUTOCAST[1], AUTOCAST[2], AUTOCAST[3], 1)
@@ -52,7 +54,7 @@ local function UpdateButton(button)
 	end
 
 	local start, duration, enabled = GetPetActionCooldown(button.index)
-	if issecretvalue and (issecretvalue(start) or issecretvalue(duration)) then
+	if ns.IsSecret(start, duration) then
 		button.cooldown:SetCooldown(start, duration)
 	elseif enabled and enabled ~= 0 and start and duration and duration > 0 then
 		button.cooldown:SetCooldown(start, duration)
@@ -74,10 +76,6 @@ local function OnEnter(button)
 	GameTooltip:SetPetAction(button.index)
 end
 
-local function OnLeave()
-	GameTooltip:Hide()
-end
-
 -- Right-click toggles autocast, like Blizzard's pet buttons. Not a secure
 -- click: only left clicks cast.
 local function OnMouseUp(button, mouseButton)
@@ -94,7 +92,7 @@ for i = 1, NUM do
 	button:SetAttribute('action', i)
 	button:RegisterForClicks('LeftButtonUp', 'LeftButtonDown')
 	button:SetScript('OnEnter', OnEnter)
-	button:SetScript('OnLeave', OnLeave)
+	button:SetScript('OnLeave', GameTooltip_Hide)
 	button:SetScript('OnMouseUp', OnMouseUp)
 	button:HookScript('PostClick', UpdateButton)
 	ns.SkinButton(button)
@@ -118,7 +116,7 @@ leave:SetScript('OnEnter', function(self)
 	GameTooltip:SetText(LEAVE_VEHICLE or 'Leave Vehicle', 1, 1, 1)
 	GameTooltip:Show()
 end)
-leave:SetScript('OnLeave', OnLeave)
+leave:SetScript('OnLeave', GameTooltip_Hide)
 RegisterStateDriver(leave, 'visibility', '[canexitvehicle] show; hide')
 
 -- Layout (out of combat only: everything here is protected) -----------------------
@@ -128,14 +126,12 @@ local function Layout()
 	-- Clear of the cooldown timeline, which isn't protected, so it's skipped
 	-- by offset rather than anchored to.
 	local top = -(ns.layout.gap + ns.layout.CooldownPixels(petbar) + ns.layout.gap) * px
-	local width = math.floor(bar1:GetWidth() / px + 0.5)
+	local width = ns.layout.MainPixels(petbar)
 	local spacing = ns.layout.buttonSpacing
 
 	-- NUM buttons plus (NUM - 1) spacings fill `width`; the remainder pixels
 	-- widen the first buttons by one each.
-	local inner = width - (NUM - 1) * spacing
-	local size = math.floor(inner / NUM)
-	local extra = inner - size * NUM
+	local size, extra = ns.SplitPixels(width, NUM, spacing)
 
 	petbar:SetSize(width * px, size * px)
 	petbar:ClearAllPoints()
@@ -158,23 +154,7 @@ local function Layout()
 end
 
 local function Bind()
-	ClearOverrideBindings(petbar)
-	for _, button in ipairs(buttons) do
-		for _, key in ipairs({ GetBindingKey(button.binding) }) do
-			SetOverrideBindingClick(petbar, false, key, button:GetName(), 'LeftButton')
-		end
-		ns.UpdateHotkey(button)
-	end
-end
-
-local pending = {}
-
-local function Run(fn)
-	if InCombatLockdown() then
-		pending[fn] = true
-	else
-		fn()
-	end
+	ns.BindButtons(petbar, buttons)
 end
 
 -- Events --------------------------------------------------------------------------
@@ -190,33 +170,18 @@ local EVENTS = {
 	PLAYER_TARGET_CHANGED = UpdateAll,
 	UNIT_PET = UpdateAll,
 	PLAYER_ENTERING_WORLD = UpdateAll,
-	UPDATE_BINDINGS = function() Run(Bind) end,
-	UI_SCALE_CHANGED = function() Run(Layout) end,
-	DISPLAY_SIZE_CHANGED = function() Run(Layout) end,
-	PLAYER_REGEN_ENABLED = function()
-		for fn in next, pending do
-			pending[fn] = nil
-			fn()
-		end
-	end,
+	UPDATE_BINDINGS = function() ns.RunOutOfCombat(Bind) end,
+	UI_SCALE_CHANGED = function() ns.RunOutOfCombat(Layout) end,
+	DISPLAY_SIZE_CHANGED = function() ns.RunOutOfCombat(Layout) end,
 	PLAYER_LOGIN = function()
-		for _, name in ipairs(BLIZZARD) do
-			local frame = _G[name]
-			if frame then
-				frame:SetParent(hidden)
-			end
-		end
+		ns.HideBlizzard(BLIZZARD)
 		Layout()
 		Bind()
 		UpdateAll()
 	end,
 }
 
-for event in next, EVENTS do
-	if not (C_EventUtils and C_EventUtils.IsEventValid) or C_EventUtils.IsEventValid(event) then
-		petbar:RegisterEvent(event)
-	end
-end
+ns.RegisterEvents(petbar, EVENTS)
 petbar:SetScript('OnEvent', function(_, event)
 	EVENTS[event]()
 end)

@@ -1,8 +1,7 @@
 local _, ns = ...
 local oUF = ns.oUF
 
-local colors = {}
-ns.colors = colors
+local colors = ns.colors -- shared colours from core.lua; unit frame colours added below
 
 -- Text sits on dark surfaces, so lift dark colours toward white until they
 -- reach a minimum perceived brightness. Bright colours are left untouched.
@@ -42,10 +41,8 @@ local HEALTH_STOPS = {
 	[0.5] = { 0.48, 0.30, 0.08 }, -- dark orange
 	[1.0] = { 0.23, 0.37, 0.11 }, -- slightly yellowed dark green
 }
-local BG_SHADE = 0.35 -- background brightness relative to the bar (health and power)
-colors.BG_SHADE = BG_SHADE
-local TEXT_TINT = 0.6 -- how far the text is mixed toward white (health and power)
-colors.TEXT_TINT = TEXT_TINT
+local BG_SHADE = colors.BG_SHADE -- core.lua
+local TEXT_TINT = colors.TEXT_TINT
 
 local function Curve(transform)
 	local curve = C_CurveUtil.CreateColorCurve()
@@ -134,9 +131,6 @@ end
 -- Tags can't branch on hidden (secret) values, which some unit info may be
 -- in combat. Every tested value is checked first; a hidden one falls back to
 -- a plainer result instead of erroring.
-local function Known(value)
-	return not issecretvalue(value)
-end
 
 -- NPC difficulty comes from the client's content difficulty
 -- (Enum.RelativeContentDifficulty), which accounts for level scaling. Each is
@@ -167,7 +161,7 @@ local function ContentDifficultyKey(unit)
 		return
 	end
 	local value = GetDifficulty(unit)
-	if not Known(value) or value == nil then
+	if not ns.IsKnown(value) or value == nil then
 		return
 	end
 	for name, v in next, enum do
@@ -181,7 +175,7 @@ end
 -- or below (??) counts as far above you.
 local function LevelDifficultyKey(unit)
 	local level = UnitEffectiveLevel(unit)
-	if not Known(level) or not QuestDifficultyColors then
+	if not ns.IsKnown(level) or not QuestDifficultyColors then
 		return
 	end
 	local c = GetCreatureDifficultyColor(level > 0 and level or 999)
@@ -214,12 +208,12 @@ end
 oUF.Tags.Methods['miniui:namecolor'] = function(unit)
 	local isPlayer = UnitIsPlayer(unit)
 	local isAI = UnitInPartyIsAI(unit)
-	if not Known(isPlayer) or not Known(isAI) then
+	if ns.IsSecret(isPlayer, isAI) then
 		return
 	end
 	if isPlayer or isAI then
 		local _, class = UnitClass(unit)
-		if not Known(class) then
+		if not ns.IsKnown(class) then
 			-- Secret class tokens can't index our table; fall back to the
 			-- client's colour, unadjusted.
 			return C_ClassColor.GetClassColor(class):GenerateHexColorMarkup()
@@ -249,16 +243,16 @@ local CLASSIFICATION = {
 -- uncoloured.
 function colors.LevelText(unit, colorFair)
 	local level = UnitEffectiveLevel(unit)
-	if not Known(level) then
+	if not ns.IsKnown(level) then
 		return level
 	end
 
 	local suffix = ''
 	local isBoss = UnitIsBossMob and UnitIsBossMob(unit)
 	local classification = UnitClassification(unit)
-	if Known(isBoss) and isBoss then
+	if ns.IsKnown(isBoss) and isBoss then
 		suffix = 'b'
-	elseif Known(classification) then
+	elseif ns.IsKnown(classification) then
 		suffix = CLASSIFICATION[classification] or ''
 	end
 

@@ -20,7 +20,6 @@ local _, ns = ...
 -- after sizing.
 
 local EMPTY = [[Interface\PaperDoll\UI-Backpack-EmptySlot]]
-local TIMER_COLOR = { 0, 0, 0, 0.6 } -- wide buttons: the cooldown time left, over the icon
 
 -- Wide buttons: crop the icon's baked-in border, then a centred band
 -- matching the button's shape, so the art isn't squashed. Sizes in pixels.
@@ -46,6 +45,32 @@ function ns.SetButtonTimer(button, duration)
 		timer:SetAlphaFromBoolean(duration:IsZero(), 0, 1)
 	else
 		timer:SetAlpha(0)
+	end
+end
+
+-- A button's cooldown from start/duration/enable values (which may be
+-- secret): a duration object carries them straight to the cooldown and the
+-- wide buttons' time-left bar. Disabled cooldowns clear both.
+function ns.SetButtonCooldown(button, start, duration, enable)
+	if ns.IsKnown(enable) and (not enable or enable == 0) then
+		start, duration = 0, 0
+	end
+	button.duration = button.duration or C_DurationUtil.CreateDuration()
+	button.duration:SetTimeFromStart(start or 0, duration or 0)
+	button.cooldown:SetCooldownFromDurationObject(button.duration)
+	ns.SetButtonTimer(button, button.duration)
+end
+
+-- Keys bound to each button's Blizzard binding (button.binding) click the
+-- button instead, through override bindings owned by `owner`; the hotkey
+-- text follows. Out of combat only.
+function ns.BindButtons(owner, buttons)
+	ClearOverrideBindings(owner)
+	for _, button in ipairs(buttons) do
+		for _, key in ipairs({ GetBindingKey(button.binding) }) do
+			SetOverrideBindingClick(owner, false, key, button:GetName(), 'LeftButton')
+		end
+		ns.UpdateHotkey(button)
 	end
 end
 
@@ -93,7 +118,7 @@ function ns.SkinButton(button, wide, showText)
 		timer:SetMinMaxValues(0, 1)
 		timer:SetReverseFill(true)
 		timer:SetStatusBarTexture(ns.media.texture)
-		timer:SetStatusBarColor(unpack(TIMER_COLOR))
+		timer:SetStatusBarColor(unpack(ns.colors.ELAPSED)) -- wide buttons: the cooldown time left, over the icon
 		timer:SetAlpha(0)
 		cooldown:SetFrameLevel(timer:GetFrameLevel() + 1)
 		button.timer = timer
@@ -123,7 +148,7 @@ function ns.SkinButton(button, wide, showText)
 		texture:SetAllPoints(icon)
 		return texture
 	end
-	button:SetHighlightTexture(Overlay(1, 1, 1, 0.15))
+	button:SetHighlightTexture(Overlay(unpack(ns.colors.HOVER)))
 	button:SetPushedTexture(Overlay(1, 1, 1, 0.25))
 	if button.SetCheckedTexture then
 		button:SetCheckedTexture(Overlay(1, 0.85, 0.4, 0.25))

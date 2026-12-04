@@ -46,13 +46,13 @@ local FONTS = {
 -- too dim on the world, so their hover colours are the defaults here; hovering
 -- a block lifts its title a little further. `reverse` is the hover colour.
 local COLORS = {
-	Module = { 1, 0.82, 0 },
+	Module = { unpack(ns.colors.ACCENT) },
 	Group = { 0.85, 0.85, 0.85 },
 	GroupHighlight = { 1, 1, 1 },
 	Normal = { 1, 1, 1 },
-	Header = { 1, 0.82, 0 },
+	Header = { unpack(ns.colors.ACCENT) },
 	HeaderHighlight = { 1, 0.93, 0.6 },
-	Complete = { 0.7, 0.7, 0.7 },
+	Complete = { unpack(ns.colors.DIM_TEXT) },
 	Failed = { 1, 0.1, 0.1 },
 	TimeLeft = { 1, 0.1, 0.1 },
 }
@@ -69,7 +69,7 @@ local POI_COLORS = {
 	world = { 0.16, 0.30, 0.50 },
 }
 local POI_GLYPHS = { progress = '•', complete = '?', world = '!' }
-local SELECTED_EDGE = { 1, 0.82, 0 }
+local SELECTED_EDGE = ns.colors.ACCENT
 
 local T = {
 	WIDTH = WIDTH,
@@ -88,8 +88,7 @@ local T = {
 local db
 ns.tracker = T
 
-local hidden = CreateFrame('Frame')
-hidden:Hide()
+local hidden = ns.hiddenParent
 
 -- Fonts -------------------------------------------------------------------------
 
@@ -118,22 +117,9 @@ end
 
 -- Rounds a UI-unit length to whole pixels; zero stays zero.
 local function Snap(v)
-	local px = Px()
-	return math.floor(v / px + 0.5) * px
+	return ns.Round(frame, v)
 end
 T.Snap = Snap
-
-function T.IsSecret(...)
-	if not issecretvalue then
-		return false
-	end
-	for i = 1, select('#', ...) do
-		if issecretvalue((select(i, ...))) then
-			return true
-		end
-	end
-	return false
-end
 
 local function Text(parent, font, layer)
 	local fs = parent:CreateFontString(nil, layer or 'ARTWORK')
@@ -740,13 +726,6 @@ function Module:IsTruncated()
 	return self.hasSkippedBlocks and not self.collapsed
 end
 
-local function IsEventValid(event)
-	if C_EventUtils and C_EventUtils.IsEventValid then
-		return C_EventUtils.IsEventValid(event)
-	end
-	return true
-end
-
 -- def: key (for the saved collapsed state), order (Blizzard's module
 -- order), headerText, events, and any Module
 -- field or method to override.
@@ -770,11 +749,7 @@ function T:NewModule(def)
 	module:SetScript('OnEvent', function(self, ...)
 		self:OnEvent(...)
 	end)
-	for _, event in ipairs(def.events or {}) do
-		if IsEventValid(event) then
-			module:RegisterEvent(event)
-		end
-	end
+	ns.RegisterEvents(module, def.events or {})
 
 	tinsert(self.modules, module)
 	table.sort(self.modules, function(a, b)
@@ -817,8 +792,7 @@ local function Place()
 	local top = edge
 	local items = T.itemBar
 	if items and items:IsShown() and items:GetBottom() then
-		top = math.floor((UIParent:GetTop() - items:GetBottom()) / px + 0.5) * px
-			+ math.floor(items.gap / px + 0.5) * px
+		top = Snap(UIParent:GetTop() - items:GetBottom()) + Snap(items.gap)
 	end
 	frame:SetSize(Snap(WIDTH), frame:GetHeight() > 0 and frame:GetHeight() or Snap(HEADER_HEIGHT))
 	frame:ClearAllPoints()
@@ -923,7 +897,7 @@ end
 -- Objective counts in progress ("3/8") in a soft yellow, as Kaliel's Tracker does.
 local PARTIAL = '|cffd0b84c%s|r'
 function T.ColorCounts(text)
-	if not text or T.IsSecret(text) then
+	if not text or ns.IsSecret(text) then
 		return text
 	end
 	return (text:gsub('(%d+)%s*/%s*(%d+)', function(have, need)
@@ -987,7 +961,7 @@ end
 -- Squared distance to a quest, huge when it's not on this continent.
 function T.QuestDistance(questID)
 	local distance, onContinent = C_QuestLog.GetDistanceSqToQuest(questID)
-	if distance and onContinent and not T.IsSecret(distance) then
+	if distance and onContinent and not ns.IsSecret(distance) then
 		return distance
 	end
 	return math.huge

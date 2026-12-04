@@ -10,7 +10,7 @@ bag:Hide()
 
 local plate = bag:CreateTexture(nil, 'BACKGROUND')
 plate:SetAllPoints()
-plate:SetColorTexture(0, 0, 0, 0.8)
+plate:SetColorTexture(unpack(ns.colors.BACKDROP))
 
 local buttons = {}
 local placing = false
@@ -25,7 +25,7 @@ local function Layout()
 	local px = ns.Pixels(bag, 1)
 	local size = ns.layout.ButtonPixels(bag)
 	local step = size + ns.layout.buttonSpacing
-	local mapWidth = math.floor(Minimap:GetWidth() / px + 0.5)
+	local mapWidth = ns.PixelCount(bag, Minimap:GetWidth())
 	local columns = math.max(1, math.floor((mapWidth - size) / step) + 1)
 
 	local shown = {}
@@ -63,7 +63,7 @@ local function Style(button)
 	local highlight = button:GetHighlightTexture()
 	if highlight then
 		highlight:SetTexture(ns.media.texture)
-		highlight:SetVertexColor(1, 1, 1, 0.15)
+		highlight:SetVertexColor(unpack(ns.colors.HOVER))
 		highlight:ClearAllPoints()
 		highlight:SetPoint('TOPLEFT', px, -px)
 		highlight:SetPoint('BOTTOMRIGHT', -px, px)

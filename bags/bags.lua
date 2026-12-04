@@ -38,9 +38,6 @@ local HIDE = {
 local holder = CreateFrame('Frame', 'miniuiBags', UIParent)
 ns.bags = holder
 
-local hidden = CreateFrame('Frame')
-hidden:Hide()
-
 local buttons = {}
 
 -- Bag definitions -------------------------------------------------------------
@@ -166,10 +163,6 @@ local function OnEnter(button)
 	GameTooltip:Show()
 end
 
-local function OnLeave()
-	GameTooltip:Hide()
-end
-
 local function CreateButton(index, def)
 	local button = CreateFrame('CheckButton', 'miniuiBag' .. index, holder)
 	button.def = def
@@ -179,7 +172,7 @@ local function CreateButton(index, def)
 	button:SetScript('OnDragStart', OnDragStart)
 	button:SetScript('OnReceiveDrag', OnReceiveDrag)
 	button:SetScript('OnEnter', OnEnter)
-	button:SetScript('OnLeave', OnLeave)
+	button:SetScript('OnLeave', GameTooltip_Hide)
 	ns.SkinButton(button, true, true)
 	return button
 end
@@ -208,15 +201,6 @@ local function Place()
 end
 table.insert(ns.actionbar.onLayout, Place)
 
-local function HideBlizzard()
-	for _, name in ipairs(HIDE) do
-		local frame = _G[name]
-		if frame then
-			frame:SetParent(hidden)
-		end
-	end
-end
-
 -- Events ----------------------------------------------------------------------
 
 local EVENTS = {
@@ -230,13 +214,6 @@ local EVENTS = {
 	'DISPLAY_SIZE_CHANGED',
 }
 
-local function IsEventValid(event)
-	if C_EventUtils and C_EventUtils.IsEventValid then
-		return C_EventUtils.IsEventValid(event)
-	end
-	return pcall(holder.RegisterEvent, holder, event)
-end
-
 holder:RegisterEvent('PLAYER_LOGIN')
 holder:SetScript('OnEvent', function(_, event, unit)
 	if event == 'PLAYER_LOGIN' then
@@ -244,12 +221,8 @@ holder:SetScript('OnEvent', function(_, event, unit)
 			buttons[i] = CreateButton(i, def)
 		end
 		Place()
-		HideBlizzard()
-		for _, name in ipairs(EVENTS) do
-			if IsEventValid(name) then
-				holder:RegisterEvent(name)
-			end
-		end
+		ns.HideBlizzard(HIDE)
+		ns.RegisterEvents(holder, EVENTS)
 		UpdateAll()
 	elseif event == 'UI_SCALE_CHANGED' or event == 'DISPLAY_SIZE_CHANGED' then
 		Place()
@@ -261,11 +234,10 @@ holder:SetScript('OnEvent', function(_, event, unit)
 end)
 
 -- Bags also open and close through keybinds and the bag frames themselves;
--- the checked state follows whichever path was taken.
+-- the checked state follows whichever path was taken, once per frame.
+local QueueUpdate = ns.Coalesce(UpdateAll, 0)
 for _, name in ipairs({ 'ToggleBag', 'ToggleBackpack', 'OpenAllBags', 'CloseAllBags', 'ToggleAllBags' }) do
 	if _G[name] then
-		hooksecurefunc(name, function()
-			C_Timer.After(0, UpdateAll)
-		end)
+		hooksecurefunc(name, QueueUpdate)
 	end
 end

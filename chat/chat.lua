@@ -25,14 +25,10 @@ local PAD = 4 -- physical pixels between the background's edge and the text
 local BACKGROUND = { 0, 0, 0, 0.3 }
 
 local TIMESTAMP = '|cff7a7a7a%H:%M|r ' -- strftime, before every line
-local TAB_FONT_SIZE = 12
 local EDIT_FONT_SIZE = 13
 local EDIT_HEIGHT = 20 -- UI units
 local EDIT_BACKGROUND = { 0, 0, 0, 0.6 } -- a little darker than the chat, for typing
-local ROW_HEIGHT = 20 -- UI units: the tab row's buttons
 local BUTTON_GAP = 8 -- UI units between the row's buttons
-local BUTTON_COLOR = { 0.7, 0.7, 0.7 } -- white on hover
-local GLOW_COLOR = { 0.62, 0.78, 0.95 } -- pale blue, as the proc border
 local GLOW_ALPHA = 0.35 -- at the bottom edge, fading to nothing
 local GLOW_HEIGHT = 10 -- physical pixels
 
@@ -44,9 +40,6 @@ local NUM_WINDOWS = NUM_CHAT_WINDOWS
    or (Constants.ChatFrameConstants and Constants.ChatFrameConstants.MaxChatWindows)
    or 10
 local COMBAT_LOG = 'ChatFrame2' -- rebuilt by the client; never saved
-
-local hidden = CreateFrame 'Frame'
-hidden:Hide()
 
 local holder = CreateFrame('Frame', 'miniuiChat', UIParent)
 ns.chat = holder -- meters/damagemeter.lua takes its width
@@ -84,7 +77,7 @@ local function Pin()
    end
 
    -- The tabs fill the rest of the row.
-   local rowHeight = ROW_HEIGHT
+   local rowHeight = ns.layout.rowHeight
    if GeneralDockManager then
       GeneralDockManager:ClearAllPoints()
       GeneralDockManager:SetPoint('BOTTOMLEFT', holder, 'TOPLEFT', 0, 0)
@@ -166,16 +159,17 @@ local TAB_TEXTURES = {
    'SelectedRight',
 }
 
--- Blizzard keeps fading and recolouring these; parked on a hidden frame,
+-- Blizzard keeps fading and recolouring these; parked on the hidden parent,
 -- whatever it does to them never shows.
 local function Park(region)
    if region then
-      region:SetParent(hidden)
+      region:SetParent(ns.hiddenParent)
    end
 end
 
+local TAB_TEXT = ns.text.tab
 local tabFont = CreateFont 'miniuiChatTabFont'
-tabFont:SetFont(ns.media.font.semibold, TAB_FONT_SIZE, 'OUTLINE')
+tabFont:SetFont(ns.media.font[TAB_TEXT[2]], TAB_TEXT[1], TAB_TEXT[3])
 
 -- On a dark background, so no outline. The header ("Say:") is SemiBold.
 local editFont = CreateFont 'miniuiChatEditFont'
@@ -245,7 +239,7 @@ local function GlowOnNewLines(frame)
    glow:SetPoint('BOTTOMRIGHT', frame, 'BOTTOMRIGHT', PAD * px, -PAD * px)
    glow:SetHeight(GLOW_HEIGHT * px)
    glow:SetColorTexture(1, 1, 1, 1)
-   local r, g, b = unpack(GLOW_COLOR)
+   local r, g, b = unpack(ns.colors.GLOW)
    glow:SetGradient('VERTICAL', CreateColor(r, g, b, GLOW_ALPHA), CreateColor(r, g, b, 0))
    glow:SetShown(button.Flash:IsShown())
 
@@ -277,9 +271,9 @@ local function StyleRowButtons()
             end
          end
 
-         local label = ns.CreateText(button, TAB_FONT_SIZE, 'semibold', 'OUTLINE')
+         local label = ns.CreateText(button, unpack(TAB_TEXT))
          label:SetText(def.label)
-         label:SetTextColor(unpack(BUTTON_COLOR))
+         label:SetTextColor(unpack(ns.colors.DIM_TEXT))
          label:SetPoint 'LEFT'
          local width = label:GetStringWidth()
 
@@ -287,18 +281,18 @@ local function StyleRowButtons()
          local count = def.count and button[def.count]
          if count then
             count:SetFontObject(tabFont)
-            count:SetTextColor(unpack(BUTTON_COLOR))
+            count:SetTextColor(unpack(ns.colors.DIM_TEXT))
             count:ClearAllPoints()
             count:SetPoint('LEFT', label, 'RIGHT', 3, 0)
             width = width + 3 + 14 -- room for two digits
          end
 
-         button:SetSize(math.ceil(width), ROW_HEIGHT)
+         button:SetSize(math.ceil(width), ns.layout.rowHeight)
          button:HookScript('OnEnter', function()
             label:SetTextColor(1, 1, 1)
          end)
          button:HookScript('OnLeave', function()
-            label:SetTextColor(unpack(BUTTON_COLOR))
+            label:SetTextColor(unpack(ns.colors.DIM_TEXT))
          end)
          table.insert(rowButtons, button)
       end
@@ -309,16 +303,11 @@ end
 -- (room for the tab and buttons). Ours sits near the bottom of the screen,
 -- so Blizzard's insets, which it puts back whenever it docks a window or
 -- redraws its background, push the text up off the background until a
--- reload. Kept at zero (as Prat does).
-local unclampPending = {}
-
+-- reload. Kept at zero (as Prat does); insets Blizzard resets in combat are
+-- zeroed when it ends.
 local function Unclamp(frame)
    local clamping = false
    local function Zero()
-      if InCombatLockdown() then
-         unclampPending[frame] = true
-         return
-      end
       clamping = true
       frame:SetClampRectInsets(0, 0, 0, 0)
       clamping = false
@@ -328,10 +317,10 @@ local function Unclamp(frame)
    end
    hooksecurefunc(frame, 'SetClampRectInsets', function()
       if not clamping then
-         Zero()
+         ns.RunOutOfCombat(Zero)
       end
    end)
-   Zero()
+   ns.RunOutOfCombat(Zero)
 end
 
 local function Style(index)
@@ -391,7 +380,7 @@ local function Count(buffer)
 end
 
 local function Readable(value)
-   return value ~= nil and not (issecretvalue and issecretvalue(value))
+   return value ~= nil and ns.IsKnown(value)
 end
 
 -- Battle.net names are protected per session: links from an earlier session
@@ -489,7 +478,6 @@ table.insert(ns.actionbar.onLayout, Place)
 
 holder:RegisterEvent 'PLAYER_LOGIN'
 holder:RegisterEvent 'PLAYER_LOGOUT'
-holder:RegisterEvent 'PLAYER_REGEN_ENABLED'
 holder:RegisterEvent 'ADDON_LOADED'
 holder:SetScript('OnEvent', function(_, event, arg)
    if event == 'ADDON_LOADED' then
@@ -497,15 +485,6 @@ holder:SetScript('OnEvent', function(_, event, arg)
       -- variable that isn't registered (nil) from a save that failed.
       if arg == ADDON_NAME and type(miniuiChatDB) ~= 'table' then
          miniuiChatDB = {}
-      end
-      return
-   end
-   if event == 'PLAYER_REGEN_ENABLED' then
-      -- Insets Blizzard reset during combat.
-      for frame in pairs(unclampPending) do
-         unclampPending[frame] = nil
-         frame:SetClampRectInsets(0, 0, 0, 0)
-         Pin()
       end
       return
    end

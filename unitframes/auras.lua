@@ -11,12 +11,10 @@ local _, ns = ...
 -- Soul, Forbearance). The only buffs that show on a hostile target are ones
 -- cast before it turned hostile, like on a duel partner.
 
-local SPACING = 1 -- physical pixels between the frame and the icons
-local OVERLAP = -1 -- physical pixels between icons: neighbours share their black edge
 local ROWS = 4 -- per block: each shows at most columns * ROWS auras
 
 local function GroupOptions(self, options)
-	local spacing = ns.Pixels(self, OVERLAP)
+	local spacing = ns.Pixels(self, ns.layout.buttonSpacing)
 	options.width = ns.Snap(self, ns.auras.WIDTH) -- whole pixels
 	options.height = ns.Snap(self, ns.auras.HEIGHT)
 	options.mirrored = self.mirrored -- bars drain the same way as the frame's
@@ -31,9 +29,9 @@ end
 -- A block of `columns` aura columns, placed on the frame's `side` edge and
 -- filling towards `inward` (the bar's side).
 local function Block(self, side, inward, columns, filter, options)
-	local spacing, px = ns.Pixels(self, SPACING), ns.Pixels(self, 1)
+	local spacing, px = ns.Pixels(self, ns.layout.gap), ns.Pixels(self, 1)
 	local width, height = ns.Snap(self, ns.auras.WIDTH), ns.Snap(self, ns.auras.HEIGHT)
-	local limit = columns * width + (columns - 1) * ns.Pixels(self, OVERLAP)
+	local limit = columns * width + (columns - 1) * ns.Pixels(self, ns.layout.buttonSpacing)
 
 	local auras = self:CreateAuras({
 		initialAnchor = 'BOTTOM' .. (inward == 'LEFT' and 'RIGHT' or 'LEFT'),
@@ -76,7 +74,7 @@ local INSET = 2 -- pixels from the health bar's edges
 local function Tiny(self, bar, side, filter, max, options)
 	local px = ns.Pixels(self, 1)
 	local width, height = ns.Snap(self, TINY_WIDTH), ns.Snap(self, TINY_HEIGHT)
-	local spacing = ns.Pixels(self, OVERLAP)
+	local spacing = ns.Pixels(self, ns.layout.buttonSpacing)
 	local limit = max * width + (max - 1) * spacing
 	local inward = side == 'LEFT' and 'RIGHT' or 'LEFT'
 

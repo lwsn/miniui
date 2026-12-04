@@ -63,7 +63,7 @@ local function OnAddMessage(frame)
 	end
 	done[entry] = true
 	local message = entry.message
-	if issecretvalue and issecretvalue(message) then
+	if ns.IsSecret(message) then
 		-- Readable or not, the string functions may still accept it.
 		local ok, rewritten = pcall(Rewrite, message)
 		if ok then

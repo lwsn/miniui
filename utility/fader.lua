@@ -24,16 +24,6 @@ local state = {
 	fullHealth = true,
 }
 
-local function Known(...)
-	if not issecretvalue then return true end
-	for i = 1, select('#', ...) do
-		if issecretvalue((select(i, ...))) then
-			return false
-		end
-	end
-	return true
-end
-
 -- Opacity over health %: 1 up to just below full, FADED at full.
 local healthAlpha = C_CurveUtil.CreateColorCurve()
 healthAlpha:AddPoint(0, CreateColor(1, 1, 1, 1))
@@ -105,7 +95,7 @@ end
 -- true / false when health is readable, nil when it's hidden.
 local function UpdateHealth()
 	local health, max = UnitHealth('player'), UnitHealthMax('player')
-	if Known(health, max) then
+	if ns.IsKnown(health, max) then
 		state.fullHealth = health >= max
 	else
 		state.fullHealth = nil
@@ -115,7 +105,7 @@ end
 local function UpdateCasting()
 	local casting = UnitCastingInfo('player')
 	local channeling = UnitChannelInfo('player')
-	if not Known(casting, channeling) then
+	if ns.IsSecret(casting, channeling) then
 		state.casting = true
 	else
 		state.casting = casting ~= nil or channeling ~= nil
@@ -167,7 +157,7 @@ local UNIT_EVENTS = {
 }
 
 for event in next, EVENTS do
-	if not (C_EventUtils and C_EventUtils.IsEventValid) or C_EventUtils.IsEventValid(event) then
+	if ns.IsEventValid(event) then
 		if UNIT_EVENTS[event] then
 			frame:RegisterUnitEvent(event, 'player')
 		else

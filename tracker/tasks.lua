@@ -229,7 +229,7 @@ local function AddScenarioBonusSteps(module)
 			local finished, first = true, nil
 			for i = 1, numCriteria do
 				local info = C_ScenarioInfo.GetCriteriaInfoByStep(step, i)
-				if info and not T.IsSecret(info.quantity, info.completed) then
+				if info and not ns.IsSecret(info.quantity, info.completed) then
 					local text = info.description
 					if not info.isWeightedProgress and not info.isFormatted then
 						text = ('%d/%d %s'):format(info.quantity, info.totalQuantity, text)
@@ -291,9 +291,7 @@ function bonus:OnBlockHeaderEnter(block)
 	ShowRewardsTooltip(block, false)
 end
 
-function bonus:OnBlockHeaderLeave()
-	GameTooltip:Hide()
-end
+bonus.OnBlockHeaderLeave = GameTooltip_Hide
 
 -- World quests ------------------------------------------------------------------------
 
@@ -356,6 +354,4 @@ function world:OnBlockHeaderEnter(block)
 	ShowRewardsTooltip(block, true)
 end
 
-function world:OnBlockHeaderLeave()
-	GameTooltip:Hide()
-end
+world.OnBlockHeaderLeave = GameTooltip_Hide

@@ -20,7 +20,6 @@ local MIN_COOLDOWN = 2 -- seconds: spells with a shorter base cooldown aren't tr
 local TRINKET_SLOTS = { INVSLOT_TRINKET1 or 13, INVSLOT_TRINKET2 or 14 }
 local TRINKET_DEFAULT = 120 -- seconds, until a trinket's real cooldown has been seen
 
-local BACKGROUND = { 0, 0, 0, 0.5 } -- like the damage meter
 -- Tick lines: one pixel column, a vertical gradient from the border's black
 -- at the strip's edges to white (60%) at the centre. Drawn as two halves.
 local TICK_EDGE = CreateColor(0, 0, 0, 1)
@@ -90,7 +89,7 @@ local bar = CreateFrame('Frame', 'miniuiCooldownBar', UIParent)
 ns.cooldownbar = bar
 
 local background = bar:CreateTexture(nil, 'BACKGROUND')
-background:SetColorTexture(unpack(BACKGROUND))
+background:SetColorTexture(unpack(ns.colors.PANEL_BG))
 
 local edges = {}
 for i = 1, 4 do
@@ -175,10 +174,9 @@ end
 
 local function Place()
 	local px = ns.Pixels(bar, 1)
-	local cx, cy = UIParent:GetCenter()
-	local x = math.floor((bar1:GetLeft() - cx) / px + 0.5)
-	local y = math.floor((bar1:GetBottom() - cy) / px + 0.5) - ns.layout.gap
-	local width = math.floor(bar1:GetWidth() / px + 0.5)
+	local x, y = ns.CenterOffsetPixels(bar, bar1:GetLeft(), bar1:GetBottom())
+	y = y - ns.layout.gap
+	local width = ns.layout.MainPixels(bar)
 	size = ns.layout.CooldownPixels(bar)
 
 	bar:SetSize(width * px, size * px)
@@ -222,9 +220,7 @@ end
 
 -- Cooldowns -----------------------------------------------------------------------
 
-local function IsSecret(value)
-	return issecretvalue and issecretvalue(value)
-end
+local IsSecret = ns.IsSecret
 
 -- Remembers a cooldown's real length while it can be read.
 local function SetTotal(entry, total)
@@ -389,16 +385,7 @@ local function Scan()
 end
 
 -- Spell and talent changes come in bursts; scan once after them.
-local scanQueued = false
-local function QueueScan()
-	if not scanQueued then
-		scanQueued = true
-		C_Timer.After(0.2, function()
-			scanQueued = false
-			Scan()
-		end)
-	end
-end
+local QueueScan = ns.Coalesce(Scan, 0.2)
 
 -- Events --------------------------------------------------------------------------
 
@@ -420,11 +407,7 @@ local EVENTS = {
 	PLAYER_ENTERING_WORLD = QueueScan,
 }
 
-for event in next, EVENTS do
-	if not (C_EventUtils and C_EventUtils.IsEventValid) or C_EventUtils.IsEventValid(event) then
-		bar:RegisterEvent(event)
-	end
-end
+ns.RegisterEvents(bar, EVENTS)
 bar:SetScript('OnEvent', function(_, event, ...)
 	EVENTS[event](...)
 end)

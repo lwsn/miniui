@@ -21,8 +21,6 @@ ns.auras = {
 	DEBUFF_EDGE = { 0.36, 0.13, 0.12 }, -- dark red
 }
 
-local ELAPSED_COLOR = { 0, 0, 0, 0.6 } -- the part of the icon whose time has passed
-
 -- The elapsed bar is pushed straight to its value: an eased push would
 -- restart from empty whenever any aura on the unit changes. Elapsed rather than
 -- remaining time, so auras without a duration show no bar at all.
@@ -147,7 +145,7 @@ function ns.auras.InitButton(element, options, button)
 	elapsed:SetMinMaxValues(0, 1)
 	elapsed:SetReverseFill(not options.mirrored)
 	elapsed:SetStatusBarTexture(ns.media.texture)
-	elapsed:SetStatusBarColor(unpack(ELAPSED_COLOR))
+	elapsed:SetStatusBarColor(unpack(ns.colors.ELAPSED)) -- the part of the icon whose time has passed
 	button.Elapsed = elapsed
 	button:SetDurationBar(elapsed, { direction = ELAPSED, interpolation = INTERPOLATION })
 

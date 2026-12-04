@@ -35,16 +35,12 @@ local _, ns = ...
 -- needs its GUID, which addon code can't pass while it's secret: in combat
 -- only your own bar (UnitGUID) and creatures (sourceCreatureID) open. Once
 -- open, the stored plain GUID keeps working through combat.
-local ROW_HEIGHT = 20 -- UI units: the title row, like the chat's tab row
 local BAR_LINE = 1 -- physical pixels of black under each bar and right of its icon
 local TEXT_SIZE = 12
-local TITLE_SIZE = 12 -- the chat tabs'
-local INSET = 4 -- UI units: text from the bar's and the row's left and right edges
-local BACKGROUND = { 0, 0, 0, 0.5 } -- darker than the chat's 0.3
 local FILL_SHADE = 0.55 -- bar fill relative to the class colour
 local NEUTRAL = { 0.5, 0.5, 0.5 } -- bars without a class (creatures)
-local TITLE_COLOR = 'ffd100' -- like the selected chat tab
-local DIM_COLOR = 'b3b3b3' -- the fight and timer; the chat's row buttons
+local TITLE_COLOR = ns.Hex(ns.colors.ACCENT) -- like the selected chat tab
+local DIM_COLOR = ns.Hex(ns.colors.DIM_TEXT) -- the fight and timer; the chat's row buttons
 local REFRESH = 0.5 -- seconds between redraws while there's something new
 local ICON_CROP = 0.08 -- spell icons' trimmed edge
 local NO_ICON = 134400 -- the question mark
@@ -85,7 +81,7 @@ local COUNTS = { Interrupts = true, Dispels = true }
 local STATS_NAME = 'Meters'
 local REPORT_NAME = 'Report'
 local REPORT_LINES = { 5, 10, 25 }
-local REPORT_SECRET = 'miniui: the meter can be reported after combat.'
+local REPORT_SECRET = 'the meter can be reported after combat.'
 local CLEAR_TEXT = 'Clear all damage meter fights?'
 local CURRENT_NAME = DAMAGE_METER_CURRENT_SESSION or 'Current'
 local OVERALL_NAME = DAMAGE_METER_OVERALL_SESSION or 'Overall'
@@ -106,13 +102,9 @@ local NUMBERS = CreateAbbreviateConfig and {
 	}),
 }
 
-local function Secret(value)
-	return issecretvalue and issecretvalue(value) or false
-end
-
 -- Whether a value is there; a secret one is, and is never tested.
 local function Present(value)
-	return Secret(value) or value ~= nil
+	return ns.IsSecret(value) or value ~= nil
 end
 
 local function Number(value)
@@ -151,7 +143,7 @@ body:EnableMouse(true)
 body:EnableMouseWheel(true)
 local background = body:CreateTexture(nil, 'BACKGROUND')
 background:SetAllPoints()
-background:SetColorTexture(unpack(BACKGROUND))
+background:SetColorTexture(unpack(ns.colors.PANEL_BG))
 -- The window's border, sized in LayoutRows.
 local edges = {}
 for i = 1, 4 do
@@ -166,12 +158,12 @@ title:RegisterForClicks('LeftButtonUp', 'RightButtonUp')
 local segment = CreateFrame('Frame', nil, title)
 segment:SetPoint('TOPRIGHT')
 segment:SetPoint('BOTTOMRIGHT')
-local segmentText = ns.CreateText(segment, TITLE_SIZE, 'semibold', 'OUTLINE')
-segmentText:SetPoint('RIGHT', -INSET, 0)
+local segmentText = ns.CreateText(segment, unpack(ns.text.tab))
+segmentText:SetPoint('RIGHT', -ns.layout.textInset, 0)
 segmentText:SetJustifyH('RIGHT')
-local titleText = ns.CreateText(title, TITLE_SIZE, 'semibold', 'OUTLINE')
-titleText:SetPoint('LEFT', INSET, 0)
-titleText:SetPoint('RIGHT', segmentText, 'LEFT', -INSET, 0)
+local titleText = ns.CreateText(title, unpack(ns.text.tab))
+titleText:SetPoint('LEFT', ns.layout.textInset, 0)
+titleText:SetPoint('RIGHT', segmentText, 'LEFT', -ns.layout.textInset, 0)
 titleText:SetJustifyH('LEFT')
 titleText:SetWordWrap(false)
 
@@ -204,12 +196,12 @@ local function CreateRow(i)
 
 	row.value = ns.CreateText(bar, TEXT_SIZE)
 	row.value:SetJustifyH('RIGHT')
-	row.value:SetPoint('RIGHT', -INSET, 0)
+	row.value:SetPoint('RIGHT', -ns.layout.textInset, 0)
 	row.name = ns.CreateText(bar, TEXT_SIZE)
 	row.name:SetJustifyH('LEFT')
 	row.name:SetWordWrap(false)
-	row.name:SetPoint('LEFT', INSET, 0)
-	row.name:SetPoint('RIGHT', row.value, 'LEFT', -INSET, 0)
+	row.name:SetPoint('LEFT', ns.layout.textInset, 0)
+	row.name:SetPoint('RIGHT', row.value, 'LEFT', -ns.layout.textInset, 0)
 
 	row:SetScript('OnClick', function(self, button) OnRowClick(self, button) end)
 	row:SetScript('OnEnter', function(self) self.highlight:Show() end)
@@ -255,7 +247,7 @@ local function LayoutRows()
 
 	-- The minimap is as tall as a whole number of rows (ns.layout.MeterPixels).
 	rowPixels = ns.layout.MeterBarPixels(body)
-	local height = math.floor(body:GetHeight() / px + 0.5) - 2
+	local height = ns.PixelCount(body, body:GetHeight()) - 2
 	-- The last bar's line may be the window's bottom border.
 	visible = math.max(0, math.floor((height + 1) / (rowPixels + BAR_LINE)))
 	for i = 1, visible do
@@ -311,7 +303,7 @@ end
 
 local function PastName(past)
 	local name = past.name
-	if Secret(name) or not name or name == '' then
+	if ns.IsSecret(name) or not name or name == '' then
 		return FIGHT_NAME:format(past.sessionID)
 	end
 	return name
@@ -333,7 +325,7 @@ local function SessionEntries()
 	local past = PastSessions()
 	for i = #past, 1, -1 do
 		local id = past[i].sessionID
-		if not Secret(id) and id then
+		if ns.IsKnown(id) and id then
 			list[#list + 1] = { id = id, name = PastName(past[i]), seconds = past[i].durationSeconds }
 		end
 	end
@@ -350,7 +342,7 @@ local function SessionName()
 		return state.sessionType == 'Overall' and OVERALL_NAME or CURRENT_NAME
 	end
 	for _, past in ipairs(PastSessions()) do
-		if not Secret(past.sessionID) and past.sessionID == sessionID then
+		if ns.IsKnown(past.sessionID) and past.sessionID == sessionID then
 			return PastName(past)
 		end
 	end
@@ -362,7 +354,7 @@ local function Duration(session)
 	if not Present(seconds) and not sessionID then
 		seconds = TypeDuration(state.sessionType)
 	end
-	if Secret(seconds) or not seconds or seconds <= 0 then return end
+	if ns.IsSecret(seconds) or not seconds or seconds <= 0 then return end
 	return Clock(seconds)
 end
 
@@ -388,11 +380,11 @@ end
 
 local function IsOwn(src)
 	local own = src.isLocalPlayer
-	return not Secret(own) and own == true
+	return ns.IsKnown(own) and own == true
 end
 
 local function ClassColor(class)
-	local color = not Secret(class) and class and RAID_CLASS_COLORS[class]
+	local color = ns.IsKnown(class) and class and RAID_CLASS_COLORS[class]
 	if color then
 		return color.r, color.g, color.b
 	end
@@ -489,14 +481,14 @@ local function ShowSessions()
 	local longest = 0
 	for _, entry in ipairs(entries) do
 		local seconds = entry.seconds
-		if not Secret(seconds) and seconds and seconds > longest then
+		if ns.IsKnown(seconds) and seconds and seconds > longest then
 			longest = seconds
 		end
 	end
 	ShowRows(#entries, function(row, index)
 		local entry = entries[index]
 		local seconds = entry.seconds
-		if Secret(seconds) or not seconds then seconds = 0 end
+		if ns.IsSecret(seconds) or not seconds then seconds = 0 end
 		local name = entry.name
 		if IsPicked(entry) then name = Picked(name) end
 		local session = FetchSession(state.type, entry.id, entry.sessionType)
@@ -527,7 +519,7 @@ local function ShowSources(session)
 		local name = src.name
 		if not Present(name) then
 			name = UNKNOWN or '?'
-		elseif not Secret(name) and Ambiguate then
+		elseif ns.IsKnown(name) and Ambiguate then
 			name = Ambiguate(name, 'short')
 		end
 		local r, g, b = ClassColor(src.classFilename)
@@ -558,7 +550,7 @@ local function ShowSpells()
 			name = SpellName(spell.spellID)
 			if not Present(name) then name = MELEE or UNKNOWN or '?' end
 			local pet = spell.creatureName
-			if Secret(pet) or (pet and pet ~= '') then
+			if ns.IsSecret(pet) or (pet and pet ~= '') then
 				name = name .. ' (' .. pet .. ')'
 			end
 			r, g, b = ClassColor(source.class)
@@ -589,7 +581,7 @@ local function UpdateTitle(session)
 		right = right .. ' ' .. duration
 	end
 	segmentText:SetText(('|cff%s%s|r'):format(DIM_COLOR, right))
-	segment:SetWidth(segmentText:GetStringWidth() + 2 * INSET)
+	segment:SetWidth(segmentText:GetStringWidth() + 2 * ns.layout.textInset)
 end
 
 local function Refresh()
@@ -614,7 +606,7 @@ end
 -- Above the window, or at its bottom when collapsed.
 local function PlaceTitle()
 	title:ClearAllPoints()
-	title:SetHeight(ns.Snap(title, ROW_HEIGHT))
+	title:SetHeight(ns.Snap(title, ns.layout.rowHeight))
 	local point = state.collapsed and 'BOTTOM' or 'TOP'
 	title:SetPoint('BOTTOMLEFT', holder, point .. 'LEFT')
 	title:SetPoint('BOTTOMRIGHT', holder, point .. 'RIGHT')
@@ -656,21 +648,21 @@ end
 -- A source's spells; its GUID must be plain (see the top).
 local function OpenSource(src)
 	local guid = src.sourceGUID
-	if Secret(guid) then
+	if ns.IsSecret(guid) then
 		guid = IsOwn(src) and UnitGUID('player') or nil
 	end
 	local creatureID = src.sourceCreatureID
-	if Secret(creatureID) then
+	if ns.IsSecret(creatureID) then
 		creatureID = nil
 	end
 	if not (guid or creatureID) then return end
 	local name = src.name
-	if Present(name) and not Secret(name) and Ambiguate then
+	if Present(name) and ns.IsKnown(name) and Ambiguate then
 		name = Ambiguate(name, 'short')
 	end
 	local class = src.classFilename
 	source = { guid = guid, creatureID = creatureID, name = name,
-		class = not Secret(class) and class or nil }
+		class = ns.IsKnown(class) and class or nil }
 	SetView('spells')
 end
 
@@ -691,7 +683,7 @@ local SELECT = {
 	sources = function(src)
 		if state.type == 'Deaths' then
 			local id = src.deathRecapID
-			if Present(id) and not Secret(id) and id > 0 and OpenDeathRecapUI then
+			if Present(id) and ns.IsKnown(id) and id > 0 and OpenDeathRecapUI then
 				OpenDeathRecapUI(id)
 			end
 		else
@@ -733,7 +725,7 @@ local function ReportLines(count)
 			local name = src.name
 			if not Present(name) then
 				name = UNKNOWN or '?'
-			elseif not Secret(name) and Ambiguate then
+			elseif ns.IsKnown(name) and Ambiguate then
 				name = Ambiguate(name, 'short')
 			end
 			list[i] = i .. '. ' .. name .. ' ' .. ValueText(src)
@@ -746,7 +738,7 @@ local function ReportLines(count)
 	end
 	table.insert(list, 1, ('%s (%s)'):format(heading, fight))
 	for _, line in ipairs(list) do
-		if Secret(line) then return end
+		if ns.IsSecret(line) then return end
 	end
 	return list
 end
@@ -754,7 +746,7 @@ end
 local function Report(channel, target)
 	local lines = ReportLines(reportLines)
 	if not lines then
-		DEFAULT_CHAT_FRAME:AddMessage(REPORT_SECRET)
+		ns.Print(REPORT_SECRET)
 		return
 	end
 	local send = C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage
@@ -779,7 +771,7 @@ local function ReportMenu(_, root)
 	root:CreateButton(SAY or 'Say', function() Report('SAY') end)
 	if UnitIsPlayer('target') and not UnitIsUnit('target', 'player') then
 		local name = GetUnitName('target', true)
-		if not Secret(name) and name then
+		if ns.IsKnown(name) and name then
 			root:CreateButton((WHISPER or 'Whisper') .. ' ' .. name, function() Report('WHISPER', name) end)
 		end
 	end
@@ -856,11 +848,7 @@ holder:SetScript('OnEvent', function(_, event)
 			state.collapsed = saved.collapsed == true
 		end
 		SetCVar('damageMeterEnabled', 0) -- Blizzard's window; the data stays
-		for _, name in ipairs(EVENTS) do
-			if not (C_EventUtils and C_EventUtils.IsEventValid) or C_EventUtils.IsEventValid(name) then
-				holder:RegisterEvent(name)
-			end
-		end
+		ns.RegisterEvents(holder, EVENTS)
 		Place()
 	elseif event == 'PLAYER_LOGOUT' then
 		miniuiMeterDB = {

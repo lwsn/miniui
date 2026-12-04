@@ -30,7 +30,7 @@ local merchantOpen = false
 local function SetOf(bag, slot)
 	if not bag or not slot then return end
 	local inSet, list = GetSetInfo(bag, slot)
-	if issecretvalue and (issecretvalue(inSet) or issecretvalue(list)) then return end
+	if ns.IsSecret(inSet, list) then return end
 	if not inSet or type(list) ~= 'string' or list == '' then return end
 	local name = strtrim((strsplit(',', list)))
 	local id = C_EquipmentSet.GetEquipmentSetID(name)
@@ -166,15 +166,7 @@ end
 
 -- Item buttons are reused across bags and set membership changes without a
 -- bag update, so updates batch to the next frame.
-local pending = false
-local function Queue()
-	if pending then return end
-	pending = true
-	C_Timer.After(0, function()
-		pending = false
-		UpdateAll()
-	end)
-end
+local Queue = ns.Coalesce(UpdateAll, 0)
 
 -- Hooks and events --------------------------------------------------------------
 
@@ -193,14 +185,10 @@ events:SetScript('OnEvent', function(self, event)
 			BankPanel:HookScript('OnShow', Queue)
 		end
 		if BankFrame then BankFrame:HookScript('OnShow', Queue) end
-		for _, name in ipairs({
+		ns.RegisterEvents(self, {
 			'MERCHANT_SHOW', 'MERCHANT_CLOSED', 'EQUIPMENT_SETS_CHANGED', 'BAG_UPDATE_DELAYED',
 			'PLAYER_EQUIPMENT_CHANGED', 'PLAYERBANKSLOTS_CHANGED', 'PLAYER_REGEN_ENABLED',
-		}) do
-			if not C_EventUtils or C_EventUtils.IsEventValid(name) then
-				self:RegisterEvent(name)
-			end
-		end
+		})
 		return
 	elseif event == 'MERCHANT_SHOW' then
 		merchantOpen = true

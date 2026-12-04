@@ -13,7 +13,7 @@ local _, ns = ...
 -- in combat, the buttons catch up when combat ends.
 local MAX = 10
 
-local UNUSABLE = { 0.45, 0.45, 0.45 } -- as on the action bars, with desaturation
+local UNUSABLE = ns.colors.icon.UNUSABLE -- with desaturation, as on the action bars
 
 local BLIZZARD = { 'StanceBar', 'StanceBarFrame', 'ShapeshiftBarFrame' }
 
@@ -23,9 +23,6 @@ holder.count = 0 -- forms shown; 0 leaves the bar empty (but still sized)
 -- Functions run after every setup, for frames placed around the bar (see
 -- chat/chat.lua).
 holder.onLayout = {}
-
-local hidden = CreateFrame('Frame')
-hidden:Hide()
 
 local buttons = {}
 local count = 0 -- forms laid out
@@ -43,15 +40,7 @@ local function UpdateButton(button)
 	else
 		button.icon:SetVertexColor(unpack(UNUSABLE))
 	end
-	-- A duration object carries hidden values straight to the widgets.
-	local start, duration, enabled = GetShapeshiftFormCooldown(button.index)
-	if not (issecretvalue and issecretvalue(enabled)) and (not enabled or enabled == 0) then
-		start, duration = 0, 0
-	end
-	button.duration = button.duration or C_DurationUtil.CreateDuration()
-	button.duration:SetTimeFromStart(start or 0, duration or 0)
-	button.cooldown:SetCooldownFromDurationObject(button.duration)
-	ns.SetButtonTimer(button, button.duration)
+	ns.SetButtonCooldown(button, GetShapeshiftFormCooldown(button.index))
 end
 
 local function UpdateAll()
@@ -67,10 +56,6 @@ local function OnEnter(button)
 	GameTooltip:SetShapeshift(button.index)
 end
 
-local function OnLeave()
-	GameTooltip:Hide()
-end
-
 for i = 1, MAX do
 	local button = CreateFrame('CheckButton', 'miniuiStanceButton' .. i, holder, 'SecureActionButtonTemplate')
 	button.index = i
@@ -78,7 +63,7 @@ for i = 1, MAX do
 	button:SetAttribute('type', 'spell')
 	button:RegisterForClicks('AnyUp', 'AnyDown') -- the template honours the cast-on-key-down setting
 	button:SetScript('OnEnter', OnEnter)
-	button:SetScript('OnLeave', OnLeave)
+	button:SetScript('OnLeave', GameTooltip_Hide)
 	-- The secure click casts; the checked state is ours to set.
 	button:HookScript('PostClick', UpdateButton)
 	ns.SkinButton(button, true)
@@ -118,14 +103,7 @@ local function Setup()
 		end
 	end
 
-	ClearOverrideBindings(holder)
-	for i = 1, count do
-		local button = buttons[i]
-		for _, key in ipairs({ GetBindingKey(button.binding) }) do
-			SetOverrideBindingClick(holder, false, key, button:GetName(), 'LeftButton')
-		end
-		ns.UpdateHotkey(button)
-	end
+	ns.BindButtons(holder, { unpack(buttons, 1, count) })
 
 	UpdateAll()
 
@@ -135,14 +113,8 @@ local function Setup()
 	end
 end
 
-local pending = false
-
 local function RequestSetup()
-	if InCombatLockdown() then
-		pending = true
-	else
-		Setup()
-	end
+	ns.RunOutOfCombat(Setup)
 end
 
 -- Events ---------------------------------------------------------------------------
@@ -156,12 +128,6 @@ local EVENTS = {
 	UI_SCALE_CHANGED = RequestSetup,
 	DISPLAY_SIZE_CHANGED = RequestSetup,
 	PLAYER_ENTERING_WORLD = RequestSetup,
-	PLAYER_REGEN_ENABLED = function()
-		if pending then
-			pending = false
-			Setup()
-		end
-	end,
 	UPDATE_SHAPESHIFT_FORM = UpdateAll,
 	UPDATE_SHAPESHIFT_USABLE = UpdateAll,
 	UPDATE_SHAPESHIFT_COOLDOWN = UpdateAll,
@@ -172,17 +138,8 @@ local EVENTS = {
 holder:RegisterEvent('PLAYER_LOGIN')
 holder:SetScript('OnEvent', function(_, event)
 	if event == 'PLAYER_LOGIN' then
-		for _, name in ipairs(BLIZZARD) do
-			local frame = _G[name]
-			if frame then
-				frame:SetParent(hidden)
-			end
-		end
-		for e in next, EVENTS do
-			if not (C_EventUtils and C_EventUtils.IsEventValid) or C_EventUtils.IsEventValid(e) then
-				holder:RegisterEvent(e)
-			end
-		end
+		ns.HideBlizzard(BLIZZARD)
+		ns.RegisterEvents(holder, EVENTS)
 		Setup()
 	else
 		EVENTS[event]()

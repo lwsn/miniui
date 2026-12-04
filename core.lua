@@ -14,14 +14,64 @@ ns.media = {
 
 ns.media.texture = [[Interface\Buttons\WHITE8x8]]
 
+-- Shared colours (RGB or RGBA tables, 0-1). Unit frame colours (health,
+-- power, class, difficulty...) are added by unitframes/colors.lua.
+ns.colors = {
+	-- Bars: the background is the fill times BG_SHADE, and the text is the
+	-- fill mixed toward white by TEXT_TINT.
+	BG_SHADE = 0.35,
+	TEXT_TINT = 0.6,
+	-- Icon tints, multiplied in. Unusable icons are also desaturated.
+	icon = {
+		OUT_OF_RANGE = { 1, 0.3, 0.3 },
+		NO_RESOURCE = { 0.35, 0.5, 1 },
+		UNUSABLE = { 0.45, 0.45, 0.45 },
+	},
+	ACCENT = { 1, 0.82, 0 }, -- Blizzard's gold: selected tabs, titles, headers
+	DIM_TEXT = { 0.7, 0.7, 0.7 }, -- secondary text and text buttons; white on hover
+	PANEL_BG = { 0, 0, 0, 0.5 }, -- windows over the world (meter, cooldown timeline)
+	BACKDROP = { 0, 0, 0, 0.8 }, -- frame plates behind bars and buttons
+	GLOW = { 0.62, 0.78, 0.95 }, -- pale blue: proc borders, new chat lines
+	ELAPSED = { 0, 0, 0, 0.6 }, -- darkens the passed part of an icon's timer
+	HOVER = { 1, 1, 1, 0.15 }, -- highlight over hovered icons and buttons
+}
+
+-- 'rrggbb' for |cff colour codes.
+function ns.Hex(color)
+	return ('%02x%02x%02x'):format(
+		math.floor(color[1] * 255 + 0.5), math.floor(color[2] * 255 + 0.5), math.floor(color[3] * 255 + 0.5))
+end
+
+-- Text styles shared between modules: { size, weight, flags }, for
+-- ns.CreateText(parent, unpack(style)).
+ns.text = {
+	-- The row above the chat, minimap and damage meter (tabs, zone, title).
+	tab = { 12, 'semibold', 'OUTLINE' },
+	-- Text on status, power, cast and health bars.
+	bar = { 12, 'semibold' },
+}
+
+-- Chat output: a grey "miniui:" prefix.
+function ns.Print(...)
+	print('|cff9a9a9aminiui:|r', ...)
+end
+
 -- Sizes shared between modules, in UI units.
 ns.layout = {
 	-- Unit frame health fill. Action button icons match it, so the buttons
 	-- line up with the health bar and the divider below it.
 	healthHeight = 31,
-	-- Physical pixels between action buttons: -1 makes neighbours share
-	-- their 1px border.
+	-- Physical pixels between action buttons, aura icons and other tiles in
+	-- one group: -1 makes neighbours share their 1px border.
 	buttonSpacing = -1,
+	-- Thin bars: XP and reputation, the unit frame power bar, nameplate
+	-- health. Wide buttons (bars 2 and 3...) match them, border included.
+	barHeight = 16,
+	-- The row above the chat, minimap and damage meter: chat tabs, zone
+	-- name, meter title.
+	rowHeight = 20,
+	-- Text from the edges of the boxes it sits in (minimap info, meter rows).
+	textInset = 4,
 	-- Physical pixels between separate groups: stacked bars, the chat and
 	-- minimap beside bars 2 and 3, the stance and bag bars on top of them.
 	gap = 1,
@@ -92,7 +142,7 @@ end
 -- number of bars, each with a 1px line under it, inside a 1px border (the
 -- last bar's line is the bottom border). The minimap is square at this
 -- size, about action bar 1's width; the meter's width takes the difference.
-ns.layout.meterBarHeight = 16 -- UI units; the power and XP bars' height
+ns.layout.meterBarHeight = 16 -- UI units; the same as barHeight by chance, not by rule
 ns.layout.meterRows = 11
 
 function ns.layout.MeterBarPixels(frame)
@@ -104,11 +154,16 @@ function ns.layout.MeterPixels(frame)
 	return ns.layout.meterRows * (ns.layout.MeterBarPixels(frame) + 1) + 1
 end
 
+-- A thin bar's height in pixels (barHeight), without its border.
+function ns.layout.BarPixels(frame)
+	return math.max(1, ns.PixelCount(frame, ns.layout.barHeight))
+end
+
 -- Wide buttons' height in pixels (action bars 2 and 3, the stance, bag and
--- quest item bars): a meter bar's height plus a 1px border on each side, as
--- wide as ButtonPixels.
+-- quest item bars): a thin bar plus a 1px border on each side, as wide as
+-- ButtonPixels.
 function ns.layout.WideButtonPixels(frame)
-	return ns.layout.MeterBarPixels(frame) + 2
+	return ns.layout.BarPixels(frame) + 2
 end
 
 -- Player and target frame width in pixels: action bar 1's width, or wider if
@@ -119,8 +174,9 @@ function ns.layout.UnitFramePixels(frame)
 	local aura = math.max(1, math.floor(ns.auras.WIDTH / ns.Pixels(frame, 1) + 0.5))
 	local width = ns.layout.MainPixels(frame)
 	for _, c in pairs(ns.layout.auraColumns) do
-		local blocks = (c.buffs * aura - (c.buffs - 1)) + (c.debuffs * aura - (c.debuffs - 1))
-		width = math.max(width, blocks + 1)
+		local spacing = ns.layout.buttonSpacing
+		local blocks = (c.buffs * aura + (c.buffs - 1) * spacing) + (c.debuffs * aura + (c.debuffs - 1) * spacing)
+		width = math.max(width, blocks + ns.layout.gap)
 	end
 	return width
 end
@@ -130,6 +186,33 @@ end
 -- helpers work in real pixels for the frame's current effective scale.
 function ns.Pixels(frame, n)
 	return n * PixelUtil.GetPixelToUIUnitFactor() / frame:GetEffectiveScale()
+end
+
+-- A UI-unit length as a whole number of pixels (may be 0 or negative).
+function ns.PixelCount(frame, size)
+	return math.floor(size / ns.Pixels(frame, 1) + 0.5)
+end
+
+-- A UI-unit length rounded to whole pixels, back in UI units (may be 0).
+function ns.Round(frame, size)
+	return ns.PixelCount(frame, size) * ns.Pixels(frame, 1)
+end
+
+-- A screen point's offset from UIParent's centre in whole pixels, for
+-- frames anchored to UIParent's CENTER (float error in GetLeft/GetTop can't
+-- then snap them a pixel off).
+function ns.CenterOffsetPixels(frame, x, y)
+	local cx, cy = UIParent:GetCenter()
+	return ns.PixelCount(frame, x - cx), ns.PixelCount(frame, y - cy)
+end
+
+-- Splits `total` pixels into `count` cells with `spacing` pixels between
+-- them, spanning it exactly: cells are `size` wide, and the first `extra`
+-- cells one pixel wider.
+function ns.SplitPixels(total, count, spacing)
+	local inner = total - (count - 1) * spacing
+	local size = math.floor(inner / count)
+	return size, inner - size * count
 end
 
 -- Snap a UI-unit size to a whole number of pixels (at least one).
@@ -194,6 +277,114 @@ function ns.AbbreviateName(name, max, person)
 		return words[1]
 	end
 	return table.concat(words, ' ')
+end
+
+-- Secret values ------------------------------------------------------------------
+
+-- True if any argument is a secret value (tainted code can't branch on it).
+function ns.IsSecret(...)
+	if not issecretvalue then
+		return false
+	end
+	for i = 1, select('#', ...) do
+		if issecretvalue((select(i, ...))) then
+			return true
+		end
+	end
+	return false
+end
+
+-- True if every argument can be read.
+function ns.IsKnown(...)
+	return not ns.IsSecret(...)
+end
+
+-- Events ------------------------------------------------------------------------
+
+-- Whether this client has the event (registering an unknown one errors).
+function ns.IsEventValid(event)
+	if C_EventUtils and C_EventUtils.IsEventValid then
+		return C_EventUtils.IsEventValid(event)
+	end
+	return true
+end
+
+-- Registers the events this client has: a list of names, or a table keyed
+-- by name (an EVENTS handler map).
+function ns.RegisterEvents(frame, events)
+	local list = events
+	if #events == 0 then
+		list = {}
+		for event in next, events do
+			list[#list + 1] = event
+		end
+	end
+	for _, event in ipairs(list) do
+		if ns.IsEventValid(event) then
+			frame:RegisterEvent(event)
+		end
+	end
+end
+
+-- Runs `fn` now, or once when combat ends if it's locked down (protected
+-- frames can only be moved, shown or rebound out of combat). Each fn runs at
+-- most once per combat, however often it's asked for.
+local deferred = {}
+local combat = CreateFrame('Frame')
+combat:RegisterEvent('PLAYER_REGEN_ENABLED')
+combat:SetScript('OnEvent', function()
+	for fn in next, deferred do
+		deferred[fn] = nil
+		fn()
+	end
+end)
+
+function ns.RunOutOfCombat(fn)
+	if InCombatLockdown() then
+		deferred[fn] = true
+	else
+		fn()
+	end
+end
+
+-- Returns a function that schedules `fn` to run once, `delay` seconds later
+-- (0: next frame), however often it's called meanwhile.
+function ns.Coalesce(fn, delay)
+	local scheduled = false
+	local function run()
+		scheduled = false
+		fn()
+	end
+	return function()
+		if not scheduled then
+			scheduled = true
+			C_Timer.After(delay or 0, run)
+		end
+	end
+end
+
+-- Blizzard frames ------------------------------------------------------------------
+
+-- Hidden parent for Blizzard frames we replace: reparented here, they stay
+-- alive (nothing that pokes them errors) but never show.
+ns.hiddenParent = CreateFrame('Frame')
+ns.hiddenParent:Hide()
+
+-- Reparents frames (or global names of frames) to ns.hiddenParent; missing
+-- ones are skipped, even nil entries in the middle of the list (pairs, not
+-- ipairs). `unregister` also stops their events.
+function ns.HideBlizzard(frames, unregister)
+	for _, frame in pairs(frames) do
+		if type(frame) == 'string' then
+			frame = _G[frame]
+		end
+		if frame then
+			frame:SetParent(ns.hiddenParent)
+			if unregister and frame.UnregisterAllEvents then
+				frame:UnregisterAllEvents()
+			end
+		end
+	end
 end
 
 -- /rl: shorthand for /reload

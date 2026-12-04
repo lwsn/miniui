@@ -115,6 +115,13 @@ Blizzard_GamepadActionBars ("Camelot").
   stack, locals, time, count). Saved variables are written on reload or
   logout, so the file has errors up to the last `/rl`. Read it when asked to
   "check bugsack".
+- Shared helpers live in `core.lua`; use them rather than local copies:
+  `ns.colors` (UI colours; unit frame colours are added in
+  `unitframes/colors.lua`), `ns.text` (text styles), `ns.Print`,
+  `ns.IsSecret`/`ns.IsKnown`, `ns.RegisterEvents`, `ns.RunOutOfCombat`,
+  `ns.Coalesce`, `ns.HideBlizzard`, and pixel helpers (`ns.PixelCount`,
+  `ns.Round`, `ns.SplitPixels`, `ns.CenterOffsetPixels`). Button helpers
+  (`ns.SetButtonCooldown`, `ns.BindButtons`) are in `actionbars/skin.lua`.
 - Load order lives in `miniui.toc`. Modules share state through `ns` (for
   example `ns.actionbar`, `ns.minimap`, `ns.layout`, `ns.colors`).
   Frames that follow a protected bar without anchoring to it register in

@@ -35,10 +35,10 @@ local BARS = {
 	{ side = 'RIGHT', columns = 12, binding = 'MULTIACTIONBAR2BUTTON', offset = 48, wide = true, blizzard = 'MultiBarBottomRight' }, -- bar 3 (bottom right): 49-60
 }
 
--- Icon states, in priority order. Tints multiply the icon.
-local OUT_OF_RANGE = { 1, 0.3, 0.3 }
-local NO_RESOURCE = { 0.35, 0.5, 1 }
-local UNUSABLE = { 0.45, 0.45, 0.45 } -- on top of desaturation
+-- Icon states, in priority order (ns.colors.icon). Tints multiply the icon.
+local OUT_OF_RANGE = ns.colors.icon.OUT_OF_RANGE
+local NO_RESOURCE = ns.colors.icon.NO_RESOURCE
+local UNUSABLE = ns.colors.icon.UNUSABLE -- on top of desaturation
 
 -- Paging, resolved securely: vehicles, possess and override bars first, then
 -- manual paging (shift+number), then stance/form bars, then page 1.
@@ -68,17 +68,7 @@ local GetActionText = C.GetActionText or GetActionText
 local GetActionCooldown = C.GetActionCooldown or GetActionCooldown
 local GetActionCooldownDuration = C.GetActionCooldownDuration
 
-local function IsSecret(...)
-	if not issecretvalue then
-		return false
-	end
-	for i = 1, select('#', ...) do
-		if issecretvalue((select(i, ...))) then
-			return true
-		end
-	end
-	return false
-end
+local IsSecret = ns.IsSecret
 
 -- Bar 1 is a secure state handler: it rewrites its buttons' actions on page
 -- changes.
@@ -99,16 +89,8 @@ local buttons = {} -- every button, all bars
 
 -- Blizzard's bars. Their buttons stay alive (hidden) so nothing that pokes
 -- them errors, and because the keys press them (see the top).
-local hidden = CreateFrame('Frame')
-hidden:Hide()
-
 local function HideBlizzard()
-	for _, name in ipairs({ 'MainActionBar', 'MainMenuBar', 'MultiBarBottomLeft', 'MultiBarBottomRight' }) do
-		local frame = _G[name]
-		if frame then
-			frame:SetParent(hidden)
-		end
-	end
+	ns.HideBlizzard({ 'MainActionBar', 'MainMenuBar', 'MultiBarBottomLeft', 'MultiBarBottomRight' })
 end
 
 -- Display updates ----------------------------------------------------------
@@ -232,10 +214,6 @@ local function OnEnter(button)
 	end
 end
 
-local function OnLeave()
-	GameTooltip:Hide()
-end
-
 -- Drag and drop out of combat. With bars locked, the pick-up modifier
 -- (shift by default) is needed to drag an action off.
 local function OnDragStart(button)
@@ -270,7 +248,7 @@ local function CreateButton(name, parent, binding, action, wide)
 	button:RegisterForClicks('AnyUp', 'AnyDown') -- the template honours the cast-on-key-down setting
 	button:RegisterForDrag('LeftButton')
 	button:SetScript('OnEnter', OnEnter)
-	button:SetScript('OnLeave', OnLeave)
+	button:SetScript('OnLeave', GameTooltip_Hide)
 	button:SetScript('OnDragStart', OnDragStart)
 	button:SetScript('OnReceiveDrag', OnReceiveDrag)
 	button:HookScript('OnAttributeChanged', OnAttributeChanged)
@@ -397,16 +375,6 @@ if MultiActionButtonDown and MultiActionButtonUp then
 	hooksecurefunc('MultiActionButtonUp', function(barName, id) Press(Find(barName, id), 'NORMAL') end)
 end
 
-local pending = {}
-
-local function Run(fn)
-	if InCombatLockdown() then
-		pending[fn] = true
-	else
-		fn()
-	end
-end
-
 local function ForEach(fn)
 	for _, button in ipairs(buttons) do
 		fn(button)
@@ -437,18 +405,12 @@ local EVENTS = {
 	SPELL_UPDATE_COOLDOWN = function() ForEach(UpdateCooldown) end,
 	SPELL_UPDATE_CHARGES = function() ForEach(UpdateCount) end,
 	BAG_UPDATE_DELAYED = function() ForEach(UpdateCount) end,
-	UPDATE_BINDINGS = function() Run(Bind) end,
-	UI_SCALE_CHANGED = function() Run(Layout) end,
-	DISPLAY_SIZE_CHANGED = function() Run(Layout) end,
+	UPDATE_BINDINGS = function() ns.RunOutOfCombat(Bind) end,
+	UI_SCALE_CHANGED = function() ns.RunOutOfCombat(Layout) end,
+	DISPLAY_SIZE_CHANGED = function() ns.RunOutOfCombat(Layout) end,
 	PLAYER_ENTERING_WORLD = function() ForEach(UpdateAll) end,
-	PLAYER_REGEN_ENABLED = function()
-		-- Catch up on anything skipped while values were hidden in combat.
-		ForEach(UpdateAll)
-		for fn in next, pending do
-			pending[fn] = nil
-			fn()
-		end
-	end,
+	-- Catch up on anything skipped while values were hidden in combat.
+	PLAYER_REGEN_ENABLED = function() ForEach(UpdateAll) end,
 	PLAYER_LOGIN = function()
 		HideBlizzard()
 		Layout()

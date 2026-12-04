@@ -39,7 +39,7 @@ local function ChallengeTimer()
 			local mapID = C_ChallengeMode.GetActiveChallengeMapID()
 			if mapID then
 				local _, _, timeLimit = C_ChallengeMode.GetMapUIInfo(mapID)
-				if timeLimit and not T.IsSecret(elapsed, timeLimit) then
+				if timeLimit and not ns.IsSecret(elapsed, timeLimit) then
 					return elapsed, timeLimit
 				end
 			end
@@ -58,7 +58,7 @@ local function AddChallenge()
 	block:AddTimerBar('challenge', timeLimit, GetTime() - elapsed)
 
 	local count, timeLost = C_ChallengeMode.GetDeathCount()
-	if count and count > 0 and not T.IsSecret(count, timeLost) then
+	if count and count > 0 and not ns.IsSecret(count, timeLost) then
 		local text = CHALLENGE_MODE_DEATH_COUNT_TITLE:format(count)
 		if timeLost and timeLost > 0 then
 			text = text .. ' (-' .. SecondsToClock(timeLost) .. ')'
@@ -81,7 +81,7 @@ end
 local function AddCriteria(block, numCriteria)
 	for index = 1, numCriteria do
 		local info = C_ScenarioInfo.GetCriteriaInfo(index)
-		if info and not T.IsSecret(info.quantity, info.completed, info.duration) then
+		if info and not ns.IsSecret(info.quantity, info.completed, info.duration) then
 			local text = info.description
 			if not info.isWeightedProgress and not info.isFormatted then
 				text = ('%d/%d %s'):format(info.quantity, info.totalQuantity, info.description)
@@ -132,7 +132,7 @@ local function AddStage(scenarioType, flags, currentStage, numStages)
 			if stageDescription and stageDescription ~= '' then
 				block:AddObjective('description', stageDescription, true, T.DASH_HIDE)
 			end
-			if not T.IsSecret(weightedProgress) then
+			if not ns.IsSecret(weightedProgress) then
 				block:AddProgressBar('weighted', weightedProgress)
 			end
 		else
@@ -175,6 +175,4 @@ function module:OnBlockHeaderEnter(block)
 	GameTooltip:Show()
 end
 
-function module:OnBlockHeaderLeave()
-	GameTooltip:Hide()
-end
+module.OnBlockHeaderLeave = GameTooltip_Hide

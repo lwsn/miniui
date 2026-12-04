@@ -62,7 +62,7 @@ local function Hook(editBox)
 	editBox.miniuiHistory = true
 	editBox:HookScript('OnTextChanged', function(self, userInput)
 		local text = self:GetText()
-		if text and not (issecretvalue and issecretvalue(text)) and text:find('%S') then
+		if text and ns.IsKnown(text) and text:find('%S') then
 			self.miniuiTyped = text
 			self.miniuiType = self:GetAttribute('chatType')
 			self.miniuiTell = self:GetAttribute('tellTarget')

@@ -160,13 +160,13 @@ local function ColorHealthBar()
 	local bar = GameTooltipStatusBar
 	if not (bar and bar.miniuiBG) then return end
 	local _, unit = GameTooltip:GetUnit()
-	if not unit or (issecretvalue and issecretvalue(unit)) then
+	if not unit or ns.IsSecret(unit) then
 		unit = 'mouseover'
 	end
 	if not UnitExists(unit) then return end
 
 	local connected, tapped = UnitIsConnected(unit), not UnitPlayerControlled(unit) and UnitIsTapDenied(unit)
-	local known = not (issecretvalue and (issecretvalue(connected) or issecretvalue(tapped)))
+	local known = ns.IsKnown(connected, tapped)
 	if known and (not connected or tapped) then
 		bar:SetStatusBarColor(ns.colors.inactive.bar:GetRGB())
 		bar.miniuiBG:SetVertexColor(ns.colors.inactive.bg:GetRGB())

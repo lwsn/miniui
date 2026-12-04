@@ -24,7 +24,7 @@ local _, ns = ...
 -- draw on top of each other, later entries on top.
 
 local PROCS = {
-	{ spell = 16870, color = { 0.62, 0.78, 0.95 } }, -- Clearcasting (Omen of Clarity): pale blue
+	{ spell = 16870, color = ns.colors.GLOW }, -- Clearcasting (Omen of Clarity): pale blue
 }
 
 local THICKNESS = 2 -- physical pixels
@@ -86,11 +86,10 @@ end
 local function Place(container)
 	local bar = ns.actionbar
 	local px = ns.Pixels(container, 1)
-	local cx, cy = UIParent:GetCenter()
-	local x = math.floor((bar:GetLeft() - cx) / px + 0.5) - 1
-	local y = math.floor((bar:GetTop() - cy) / px + 0.5) + 1
-	local width = (math.floor(bar:GetWidth() / px + 0.5) + 2) * px
-	local height = (math.floor(bar:GetHeight() / px + 0.5) + 2) * px
+	local x, y = ns.CenterOffsetPixels(container, bar:GetLeft(), bar:GetTop())
+	x, y = x - 1, y + 1
+	local width = (ns.PixelCount(container, bar:GetWidth()) + 2) * px
+	local height = (ns.PixelCount(container, bar:GetHeight()) + 2) * px
 
 	container:SetSize(width, height)
 	container:ClearAllPoints()

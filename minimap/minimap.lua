@@ -23,9 +23,6 @@ local border = holder:CreateTexture(nil, 'BACKGROUND')
 border:SetAllPoints()
 border:SetColorTexture(0, 0, 0, 1)
 
-local hidden = CreateFrame('Frame')
-hidden:Hide()
-
 -- Addons that place buttons around the minimap (LibDBIcon) ask for its shape.
 function GetMinimapShape()
 	return 'SQUARE'
@@ -69,19 +66,10 @@ local function SquareMask()
 end
 
 local function HideBlizzard()
-	if MinimapCluster then
-		MinimapCluster:SetParent(hidden)
-	end
-	for _, region in ipairs({
-		_G.MinimapCompassTexture,
-		_G.MinimapBackdrop,
-		Minimap.ZoomIn,
-		Minimap.ZoomOut,
-		Minimap.ZoomHitArea,
-	}) do
-		if region then
-			region:SetParent(hidden)
-		end
+	ns.HideBlizzard({ 'MinimapCluster', 'MinimapCompassTexture', 'MinimapBackdrop' })
+	-- One at a time: a missing one would end a list early.
+	for _, key in ipairs({ 'ZoomIn', 'ZoomOut', 'ZoomHitArea' }) do
+		ns.HideBlizzard({ Minimap[key] })
 	end
 end
 

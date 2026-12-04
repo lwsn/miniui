@@ -23,8 +23,6 @@ local oUF = ns.oUF
 local Pixels, Snap, CreateText = ns.Pixels, ns.Snap, ns.CreateText
 
 local WIDTH = 120
-local HEALTH_HEIGHT = 16 -- UI units, edges excluded; the power bar's height
-local TEXT_SIZE = 12 -- the power bar's text size
 local CAST_HEIGHT = 10
 local CAST_TEXT_SIZE = 9
 local AURA_WIDTH = 32 -- UI units, before the target plate's 1.1x
@@ -49,10 +47,6 @@ end
 -- Edge colour while you have threat on the mob (any UnitThreatSituation
 -- status above 0: pulling ahead of the tank, or it's on you).
 local THREAT = { 0.72, 0.20, 0.16 } -- muted red
-
-local function Known(value)
-	return not (issecretvalue and issecretvalue(value))
-end
 
 -- Edges ------------------------------------------------------------------------------
 
@@ -146,7 +140,7 @@ local function UpdateThreat(self, _, unit)
 	if unit and unit ~= self.__unit then return end
 	unit = self.__unit
 	local status = unit and UnitExists(unit) and UnitThreatSituation('player', unit)
-	if Known(status) and status and status > 0 then
+	if ns.IsKnown(status) and status and status > 0 then
 		ColorEdges(self.Edges, unpack(THREAT))
 	else
 		ColorEdges(self.Edges, 0, 0, 0)
@@ -178,11 +172,12 @@ end
 local function UpdateReaction(self)
 	local unit = self.__unit
 	local canAttack = unit and UnitCanAttack('player', unit)
-	local enemy = (not Known(canAttack) or canAttack) and true or false
+	local enemy = (ns.IsSecret(canAttack) or canAttack) and true or false
 	self.Bars:SetShown(enemy)
 	self.DebuffContainer:SetShown(enemy)
 	self.NameText:SetParent(enemy and self.Health or self)
-	self.NameText:SetFont(ns.media.font.semibold, TEXT_SIZE, enemy and '' or 'OUTLINE')
+	local style = ns.text.bar
+	self.NameText:SetFont(ns.media.font[style[2]], style[1], enemy and '' or 'OUTLINE')
 end
 
 -- Layout ---------------------------------------------------------------------------
@@ -195,7 +190,7 @@ end
 -- divider, then the cast bar.
 local function Relayout(self)
 	local px = Pixels(self, 1)
-	local healthHeight = Snap(self, HEALTH_HEIGHT)
+	local healthHeight = Snap(self, ns.layout.barHeight) -- edges excluded
 	local castHeight = Snap(self, CAST_HEIGHT)
 	local width = Snap(self, WIDTH)
 
@@ -269,14 +264,14 @@ local function Style(self)
 	self.Edges = CreateEdges(border, 'OVERLAY', 0)
 
 	-- Text inside the bar, like the power bar's level and percentage.
-	local name = CreateText(Health, TEXT_SIZE, 'semibold')
+	local name = CreateText(Health, unpack(ns.text.bar))
 	name:SetPoint('LEFT', Health, 'LEFT', 4, 0)
 	name:SetJustifyH('LEFT')
 	name:SetWordWrap(false)
 	self.NameText = name
 	self:Tag(name, '[miniui:namecolor][miniui:name(14)]')
 
-	local hp = CreateText(Health, TEXT_SIZE, 'semibold')
+	local hp = CreateText(Health, unpack(ns.text.bar))
 	hp:SetPoint('RIGHT', -4, 0)
 	hp:SetJustifyH('RIGHT')
 	Health.Text = hp -- coloured by the health curves
@@ -394,7 +389,7 @@ oUF:Factory(function(self)
 	-- Plate size: the packing box (see PlateExtents). Hit test insets trim
 	-- the click area back to the health box. Set after the driver's own (it
 	-- applies them on SetSize/SetCVars).
-	local box = ns.Snap(UIParent, HEALTH_HEIGHT) + 2 * px
+	local box = ns.Snap(UIParent, ns.layout.barHeight) + 2 * px
 	local above, below = PlateExtents(UIParent)
 	local padX = PAD_X * px
 	driver:SetSize(ns.Snap(UIParent, WIDTH) + 2 * padX, above + box + below)

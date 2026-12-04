@@ -37,10 +37,6 @@ local SKIP_TYPES = {
 local MAIN_TYPES = { INVTYPE_WEAPON = true, INVTYPE_WEAPONMAINHAND = true, INVTYPE_RANGED = true, INVTYPE_RANGEDRIGHT = true }
 local OFF_TYPES = { INVTYPE_WEAPONOFFHAND = true, INVTYPE_SHIELD = true, INVTYPE_HOLDABLE = true }
 
-local function Print(message)
-	print('|cff9a9a9aminiui:|r ' .. message)
-end
-
 local function PawnReady()
 	return PawnIsReady and PawnIsReady() and PawnGetAllScalesEx and PawnGetItemData and PawnGetSingleValueFromItem
 end
@@ -272,7 +268,7 @@ local job
 local function Finish(message)
 	if job and job.ticker then job.ticker:Cancel() end
 	job = nil
-	if message then Print(message) end
+	if message then ns.Print(message) end
 end
 
 -- One pass: start every swap whose items aren't locked by an earlier swap.
@@ -315,21 +311,21 @@ local function Step()
 	local saved = SaveSet(name)
 	local what = changed > 0 and ('Equipped ' .. changed .. (changed == 1 and ' item' or ' items')) or 'Already wearing the best gear'
 	if saved then
-		Print(what .. ", saved as set '" .. name .. "'.")
+		ns.Print(what .. ", saved as set '" .. name .. "'.")
 	else
-		Print(what .. "; couldn't save an equipment set.")
+		ns.Print(what .. "; couldn't save an equipment set.")
 	end
 end
 
 local function Run(scaleName)
-	if not PawnReady() then return Print('Pawn isn\'t loaded.') end
-	if job then return Print('Already swapping gear.') end
-	if InCombatLockdown() then return Print("Can't swap gear in combat.") end
-	if not PawnCommon.Scales[scaleName] then return Print('No Pawn scale ' .. tostring(scaleName) .. '.') end
+	if not PawnReady() then return ns.Print('Pawn isn\'t loaded.') end
+	if job then return ns.Print('Already swapping gear.') end
+	if InCombatLockdown() then return ns.Print("Can't swap gear in combat.") end
+	if not PawnCommon.Scales[scaleName] then return ns.Print('No Pawn scale ' .. tostring(scaleName) .. '.') end
 
 	local list, missing = Collect(scaleName)
 	if missing > 0 then
-		return Print(missing .. ' items are still loading; try again in a moment.')
+		return ns.Print(missing .. ' items are still loading; try again in a moment.')
 	end
 	local plan = Plan(scaleName, list)
 
@@ -339,7 +335,7 @@ local function Run(scaleName)
 		if want and GUIDAt(slot) ~= want.guid then
 			changed = changed + 1
 			local old = GetInventoryItemLink('player', slot)
-			Print((old and (old .. ' -> ') or '') .. want.link)
+			ns.Print((old and (old .. ' -> ') or '') .. want.link)
 		end
 	end
 
@@ -442,8 +438,8 @@ end
 local waiting -- ticker while the set goes on
 
 local function Refresh(setID, scaleName)
-	if InCombatLockdown() then return Print("Can't swap gear in combat.") end
-	if job or waiting then return Print('Already swapping gear.') end
+	if InCombatLockdown() then return ns.Print("Can't swap gear in combat.") end
+	if job or waiting then return ns.Print('Already swapping gear.') end
 
 	local _, _, _, isEquipped = C_EquipmentSet.GetEquipmentSetInfo(setID)
 	if isEquipped then return Run(scaleName) end
@@ -461,7 +457,7 @@ local function Refresh(setID, scaleName)
 		elseif GetTime() > deadline or InCombatLockdown() then
 			waiting:Cancel()
 			waiting = nil
-			Print("Couldn't put on the set; some of its items may be missing.")
+			ns.Print("Couldn't put on the set; some of its items may be missing.")
 		end
 	end)
 end
@@ -501,7 +497,7 @@ local function DecorateRow(row)
 		-- handling (left button only) as it is.
 		row:HookScript('OnMouseUp', function(self, mouseButton)
 			if mouseButton ~= 'RightButton' or not self.setID or not self:IsMouseOver() then return end
-			if InCombatLockdown() then return Print("Can't swap gear in combat.") end
+			if InCombatLockdown() then return ns.Print("Can't swap gear in combat.") end
 			C_EquipmentSet.UseEquipmentSet(self.setID)
 		end)
 	end

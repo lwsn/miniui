@@ -20,10 +20,6 @@ local TAXI_ICON = 132057 -- the gossip option's flight icon (file ID)
 local SELL_INTERVAL = 0.15 -- seconds between sales; selling everything at once can be throttled
 local LOOT_INTERVAL = 0.3 -- seconds between bulk loot attempts
 
-local function Print(message)
-	print('|cff9a9a9aminiui:|r ' .. message)
-end
-
 -- Gold, silver and copper with coin icons. The global GetCoinTextureString
 -- moved to C_CurrencyInfo in 12.0.
 local CoinString = GetMoneyString
@@ -73,7 +69,7 @@ local function StopSelling()
 		selling = nil
 	end
 	if earned and earned > 0 then
-		Print('sold junk for ' .. Money(earned))
+		ns.Print('sold junk for ' .. Money(earned))
 	end
 	earned = nil
 end
@@ -132,15 +128,15 @@ local function Repair()
 		local allowance = GetGuildBankWithdrawMoney and GetGuildBankWithdrawMoney() or 0
 		if allowance == -1 or allowance >= cost then
 			RepairAllItems(true)
-			Print('repaired for ' .. Money(cost) .. ' (guild)')
+			ns.Print('repaired for ' .. Money(cost) .. ' (guild)')
 			return
 		end
 	end
 	if GetMoney() >= cost then
 		RepairAllItems()
-		Print('repaired for ' .. Money(cost))
+		ns.Print('repaired for ' .. Money(cost))
 	else
-		Print('not enough money to repair (' .. Money(cost) .. ')')
+		ns.Print('not enough money to repair (' .. Money(cost) .. ')')
 	end
 end
 
@@ -266,11 +262,7 @@ for event, handler in next, QUEST_EVENTS do
 	end
 end
 
-for event in next, EVENTS do
-	if not (C_EventUtils and C_EventUtils.IsEventValid) or C_EventUtils.IsEventValid(event) then
-		frame:RegisterEvent(event)
-	end
-end
+ns.RegisterEvents(frame, EVENTS)
 frame:SetScript('OnEvent', function(_, event, ...)
 	EVENTS[event](...)
 end)

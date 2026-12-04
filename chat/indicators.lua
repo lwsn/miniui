@@ -36,10 +36,6 @@ local EVENTS = {
 	CHAT_MSG_OFFICER = 'OFFICER',
 }
 
-local function Secret(value)
-	return issecretvalue and issecretvalue(value)
-end
-
 -- Frames -------------------------------------------------------------------------------
 
 local sides = {}
@@ -106,15 +102,7 @@ local function Place()
 end
 
 -- Layout changes come in bursts; place once they're done.
-local pending = false
-local function RequestPlace()
-	if pending then return end
-	pending = true
-	C_Timer.After(0, function()
-		pending = false
-		Place()
-	end)
-end
+local RequestPlace = ns.Coalesce(Place)
 
 -- Flashes -------------------------------------------------------------------------------
 
@@ -151,7 +139,7 @@ local function Flash(key, info)
 end
 
 local function Own(guid)
-	if Secret(guid) or type(guid) ~= 'string' then
+	if ns.IsSecret(guid) or type(guid) ~= 'string' then
 		return false
 	end
 	return guid == UnitGUID('player')

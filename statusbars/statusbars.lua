@@ -10,9 +10,6 @@ local _, ns = ...
 -- also shows rested XP and the XP waiting in completed quests as segments
 -- past the fill.
 
-local HEIGHT = 16 -- UI units; matches the unit frame power bar
-local TEXT_SIZE = 12 -- matches the power text
-
 local XP_COLOR = { 0.45, 0.28, 0.62 } -- muted purple
 local RESTED_SHADE = 0.6 -- rested segment brightness relative to the fill
 local QUEST_ALPHA = 0.35 -- quest XP segment: the fill colour, faded
@@ -26,9 +23,6 @@ local REP_COLORS = {
 }
 
 local BLIZZARD = { 'StatusTrackingBarManager', 'MainStatusTrackingBarContainer', 'SecondaryStatusTrackingBarContainer', 'MainMenuExpBar', 'ReputationWatchBar' }
-
-local hidden = CreateFrame('Frame')
-hidden:Hide()
 
 local bars = {} -- bottom to top
 
@@ -56,9 +50,6 @@ local function OnEnter(frame)
 	GameTooltip:Show()
 end
 
-local function OnLeave()
-	GameTooltip:Hide()
-end
 
 -- A bordered status bar; .extra is a dimmer segment behind the fill (rested).
 local function CreateBar(name)
@@ -66,7 +57,7 @@ local function CreateBar(name)
 	frame:SetFrameStrata('LOW')
 	frame:EnableMouse(true)
 	frame:SetScript('OnEnter', OnEnter)
-	frame:SetScript('OnLeave', OnLeave)
+	frame:SetScript('OnLeave', GameTooltip_Hide)
 
 	local backdrop = frame:CreateTexture(nil, 'BACKGROUND')
 	backdrop:SetAllPoints()
@@ -89,7 +80,7 @@ local function CreateBar(name)
 	bg:SetTexture(ns.media.texture)
 	frame.bg = bg
 
-	local text = ns.CreateText(bar, TEXT_SIZE, 'semibold')
+	local text = ns.CreateText(bar, unpack(ns.text.bar))
 	text:SetPoint('CENTER')
 	text:SetJustifyH('CENTER')
 	frame.text = text
@@ -120,11 +111,13 @@ local function SetProgress(frame, value, max)
 	frame.text:SetText(math.floor(value / max * 100))
 end
 
+-- One decimal, dropped when it's 0: (1.5, 'k') => 1.5k, (21, 'm') => 21m
+local function Trim(value, suffix)
+	return (('%.1f'):format(value):gsub('%.0$', '')) .. suffix
+end
+
 -- 950 => 950, 1500 => 1.5k, 50000 => 50k, 1250000 => 1.3m
 local function Short(n)
-	local function Trim(value, suffix)
-		return (('%.1f'):format(value):gsub('%.0$', '')) .. suffix
-	end
 	if n >= 1e6 then
 		return Trim(n / 1e6, 'm')
 	elseif n >= 1e4 then
@@ -145,9 +138,9 @@ experience:SetScript('OnEnter', nil)
 experience:SetScript('OnLeave', nil)
 experience.mode = 'xp'
 
-experience.left = ns.CreateText(experience.bar, TEXT_SIZE, 'semibold')
+experience.left = ns.CreateText(experience.bar, unpack(ns.text.bar))
 experience.left:SetPoint('LEFT', 4, 0)
-experience.right = ns.CreateText(experience.bar, TEXT_SIZE, 'semibold')
+experience.right = ns.CreateText(experience.bar, unpack(ns.text.bar))
 experience.right:SetPoint('RIGHT', -4, 0)
 
 -- XP from tracked quests ready to turn in, as a segment from the fill to where the
@@ -213,9 +206,6 @@ end
 
 -- 21200 => 21.2k/h, 1250000 => 1.3m/h, 950 => 950/h
 local function PerHour(n)
-	local function Trim(value, suffix)
-		return (('%.1f'):format(value):gsub('%.0$', '')) .. suffix
-	end
 	if n >= 1e6 then
 		return Trim(n / 1e6, 'm/h')
 	elseif n >= 1e3 then
@@ -275,9 +265,9 @@ end)
 local reputation = CreateBar('miniuiReputation')
 
 -- Faction name on the left, reputation still needed on the right.
-reputation.right = ns.CreateText(reputation.bar, TEXT_SIZE, 'semibold')
+reputation.right = ns.CreateText(reputation.bar, unpack(ns.text.bar))
 reputation.right:SetPoint('RIGHT', -4, 0)
-reputation.left = ns.CreateText(reputation.bar, TEXT_SIZE, 'semibold')
+reputation.left = ns.CreateText(reputation.bar, unpack(ns.text.bar))
 reputation.left:SetPoint('LEFT', 4, 0)
 reputation.left:SetPoint('RIGHT', reputation.right, 'LEFT', -4, 0)
 reputation.left:SetJustifyH('LEFT')
@@ -363,7 +353,7 @@ end
 local function Stack()
 	PlaceColumn()
 	local px = ns.Pixels(UIParent, 1)
-	local height = (math.max(1, math.floor(HEIGHT / px + 0.5)) + 2) * px
+	local height = ns.layout.WideButtonPixels(UIParent) * px
 	local below
 	for _, frame in ipairs(bars) do
 		if frame:IsShown() then
@@ -419,18 +409,9 @@ events:SetScript('OnEvent', function(_, event)
 		C_Timer.NewTicker(10, function()
 			if experience:IsShown() then experience:Refresh() end
 		end)
-		for _, name in ipairs(BLIZZARD) do
-			local blizzard = _G[name]
-			if blizzard then
-				blizzard:SetParent(hidden)
-			end
-		end
+		ns.HideBlizzard(BLIZZARD)
 		SetColor(experience, unpack(XP_COLOR))
-		for _, e in ipairs(EVENTS) do
-			if not (C_EventUtils and C_EventUtils.IsEventValid) or C_EventUtils.IsEventValid(e) then
-				events:RegisterEvent(e)
-			end
-		end
+		ns.RegisterEvents(events, EVENTS)
 	end
 	Update()
 end)
@@ -440,9 +421,9 @@ SLASH_MINIUIXPRESET1 = '/mreset'
 SlashCmdList.MINIUIXPRESET = function()
 	local perHour = XPPerHour()
 	if perHour then
-		print(('miniui: %s XP/h over %s, reset.'):format(Short(math.floor(perHour + 0.5)), Duration(Elapsed())))
+		ns.Print(('%s XP/h over %s, reset.'):format(Short(math.floor(perHour + 0.5)), Duration(Elapsed())))
 	else
-		print('miniui: XP/h reset.')
+		ns.Print('XP/h reset.')
 	end
 	rate.gained, rate.elapsed, rate.start = 0, 0, GetTime()
 	if experience:IsShown() then experience:Refresh() end

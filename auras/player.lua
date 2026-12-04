@@ -7,17 +7,8 @@ local _, ns = ...
 -- that have it; it's left alone because aura containers don't show them.
 local BLIZZARD = { 'BuffFrame', 'DebuffFrame' }
 
-local hidden = CreateFrame('Frame')
-hidden:Hide()
-
 local loader = CreateFrame('Frame')
 loader:RegisterEvent('PLAYER_LOGIN')
 loader:SetScript('OnEvent', function()
-	for _, name in ipairs(BLIZZARD) do
-		local frame = _G[name]
-		if frame then
-			frame:UnregisterAllEvents()
-			frame:SetParent(hidden)
-		end
-	end
+	ns.HideBlizzard(BLIZZARD, true)
 end)

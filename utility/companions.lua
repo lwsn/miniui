@@ -30,10 +30,10 @@ local function Check()
 		end
 	end
 	if #missing > 0 then
-		print('miniui: companion addons not installed: ' .. table.concat(missing, ', ') .. ' (see ADDONS.md)')
+		ns.Print('companion addons not installed: ' .. table.concat(missing, ', ') .. ' (see ADDONS.md)')
 	end
 	if #disabled > 0 then
-		print('miniui: companion addons disabled: ' .. table.concat(disabled, ', '))
+		ns.Print('companion addons disabled: ' .. table.concat(disabled, ', '))
 	end
 end
 

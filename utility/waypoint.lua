@@ -22,10 +22,6 @@ local ARRIVE_YARDS_PRECISE = 10
 local ARRIVE_DELAY = 3 -- seconds before switching to the next point
 local TICK = 0.25
 
-local function Print(message)
-	print('|cff9a9a9aminiui:|r ' .. message)
-end
-
 -- Zones first (cities are zones too), so "Stormwind City" beats a
 -- same-named micro map.
 local names
@@ -47,10 +43,6 @@ local function FindMap(name)
 	return found and found.mapID
 end
 
-local function IsSecret(value)
-	return issecretvalue and issecretvalue(value)
-end
-
 -- World coordinates (yards), so distances work across zones on a continent.
 -- Positions come back as plain {x, y} tables, without Vector2D methods.
 local function WorldPos(mapID, x, y)
@@ -67,7 +59,7 @@ local function PlayerWorldPos()
 		return
 	end
 	local x, y = pos.x, pos.y
-	if IsSecret(x) or IsSecret(y) then
+	if ns.IsSecret(x, y) then
 		return
 	end
 	return WorldPos(mapID, x, y)
@@ -142,9 +134,9 @@ local function SetPoint(point)
 		C_SuperTrack.SetSuperTrackedUserWaypoint(true)
 	end
 	if route.total > 1 then
-		Print(('waypoint %d/%d: %s'):format(route.step, route.total, PointText(point)))
+		ns.Print(('waypoint %d/%d: %s'):format(route.step, route.total, PointText(point)))
 	else
-		Print('waypoint: ' .. PointText(point))
+		ns.Print('waypoint: ' .. PointText(point))
 	end
 	if not ticker then
 		ticker = C_Timer.NewTicker(TICK, Tick)
@@ -160,7 +152,7 @@ local function Arrive()
 	StopTicker()
 	if #route.remaining == 0 then
 		if route.total > 1 then
-			Print('route done')
+			ns.Print('route done')
 		end
 		Stop()
 		return
@@ -264,7 +256,7 @@ local USAGE = 'usage: /way [zone] x y [x y ...], /way recalc, or /way to clear'
 -- the switch is pending) and the nearest one is set.
 local function Recalc()
 	if not route.current then
-		Print('no route')
+		ns.Print('no route')
 		return
 	end
 	if not route.arrived then
@@ -279,7 +271,7 @@ local function Way(msg)
 	if msg == '' then
 		Stop()
 		C_Map.ClearUserWaypoint()
-		Print('waypoint cleared')
+		ns.Print('waypoint cleared')
 		return
 	elseif msg:lower() == 'recalc' then
 		Recalc()
@@ -288,21 +280,21 @@ local function Way(msg)
 
 	local zone, numbers = msg:match('^(.-)%s*([%d%.%s]+)$')
 	if not numbers then
-		Print(USAGE)
+		ns.Print(USAGE)
 		return
 	end
 	local coords, precise = {}, {}
 	for word in numbers:gmatch('%S+') do
 		local n = tonumber(word)
 		if not n or n > 100 then
-			Print(USAGE)
+			ns.Print(USAGE)
 			return
 		end
 		coords[#coords + 1] = n
 		precise[#coords] = word:find('.', 1, true) ~= nil
 	end
 	if #coords == 0 or #coords % 2 ~= 0 then
-		Print(USAGE)
+		ns.Print(USAGE)
 		return
 	end
 
@@ -310,14 +302,14 @@ local function Way(msg)
 	if zone ~= '' then
 		mapID = FindMap(zone)
 		if not mapID then
-			Print('unknown zone: ' .. zone)
+			ns.Print('unknown zone: ' .. zone)
 			return
 		end
 	else
 		mapID = C_Map.GetBestMapForUnit('player')
 	end
 	if not (mapID and C_Map.CanSetUserWaypointOnMap(mapID)) then
-		Print("can't set a waypoint on this map")
+		ns.Print("can't set a waypoint on this map")
 		return
 	end
 
@@ -338,7 +330,7 @@ local function Way(msg)
 	end
 	route.total = route.total + #points
 	if route.current and route.arrived then
-		Print(('added %d, %d to go'):format(#points, #route.remaining))
+		ns.Print(('added %d, %d to go'):format(#points, #route.remaining))
 		return
 	end
 	if route.current then

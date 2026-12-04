@@ -11,7 +11,7 @@ local _, ns = ...
 local MAX_LINES = 5000
 
 local function Safe(value)
-	if issecretvalue and issecretvalue(value) then return '<secret>' end
+	if ns.IsSecret(value) then return '<secret>' end
 	if type(value) == 'number' then return (math.floor(value * 100 + 0.5) / 100) .. '' end
 	return tostring(value)
 end
@@ -128,20 +128,20 @@ end
 
 local function Save(path, root, depth)
 	if type(root) ~= 'table' or not root.GetObjectType then
-		return print('|cff9a9a9aminiui:|r no frame at ' .. tostring(path))
+		return ns.Print('no frame at ' .. tostring(path))
 	end
 	local lines = Dump(root, depth or 10)
 	miniuiDevDB = miniuiDevDB or {}
 	miniuiDevDB.framedump = miniuiDevDB.framedump or {}
 	miniuiDevDB.framedump[path] = { time = date('%Y-%m-%d %H:%M:%S'), lines = lines }
-	print('|cff9a9a9aminiui:|r dumped ' .. path .. ' (' .. #lines .. ' lines); /rl to save')
+	ns.Print('dumped ' .. path .. ' (' .. #lines .. ' lines); /rl to save')
 end
 
 -- The window under the mouse, and the chain down to the hovered frame.
 local function DumpMouse()
 	local foci = GetMouseFoci and GetMouseFoci()
 	local frame = foci and foci[1] or (GetMouseFocus and GetMouseFocus())
-	if not frame or frame == WorldFrame then return print('|cff9a9a9aminiui:|r nothing under the mouse') end
+	if not frame or frame == WorldFrame then return ns.Print('nothing under the mouse') end
 	local chain = { Label(frame) }
 	local root = frame
 	while true do
@@ -159,7 +159,7 @@ SlashCmdList.MINIUIFRAMEDUMP = function(msg)
 	if not path or path == '' then return DumpMouse() end
 	local delay = tonumber(path)
 	if delay then
-		print('|cff9a9a9aminiui:|r dumping the window under the mouse in ' .. delay .. 's')
+		ns.Print('dumping the window under the mouse in ' .. delay .. 's')
 		return C_Timer.After(delay, DumpMouse)
 	end
 	Save(path, Resolve(path), tonumber(depth))

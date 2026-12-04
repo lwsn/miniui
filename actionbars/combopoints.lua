@@ -6,11 +6,10 @@ local _, ns = ...
 
 local SIZE = 10 -- UI units tall, border included; width fills the bar
 local GAP = 1 -- physical pixels between dots
-local OFFSET = 1 -- physical pixels between the dots and the bar
 local MAX = 10
 
 local COLOR = { 0.75, 0.35, 0.15 } -- muted orange-red, clear of energy's yellow
-local UNLIT_SHADE = 0.35 -- empty dots: the colour darkened, like bar backgrounds
+local UNLIT_SHADE = ns.colors.BG_SHADE -- empty dots: the colour darkened, like bar backgrounds
 
 local COMBO = Enum.PowerType.ComboPoints
 
@@ -36,14 +35,12 @@ local function Layout(count)
 	shown = count
 	local px = ns.Pixels(holder, 1)
 	local height = math.max(3, math.floor(SIZE / px + 0.5))
-	local barWidth = math.floor(ns.actionbar:GetWidth() / px + 0.5)
-	local inner = barWidth - (count - 1) * GAP
-	local width = math.floor(inner / count)
-	local extra = inner - width * count
+	local barWidth = ns.layout.MainPixels(holder)
+	local width, extra = ns.SplitPixels(barWidth, count, GAP)
 
 	holder:SetSize(barWidth * px, height * px)
 	holder:ClearAllPoints()
-	holder:SetPoint('BOTTOMLEFT', ns.actionbar, 'TOPLEFT', 0, OFFSET * px)
+	holder:SetPoint('BOTTOMLEFT', ns.actionbar, 'TOPLEFT', 0, ns.layout.gap * px)
 
 	local x = 0
 	for i, dot in ipairs(dots) do
@@ -61,7 +58,7 @@ end
 
 local function Update()
 	local cur, max = UnitPower('player', COMBO), UnitPowerMax('player', COMBO)
-	if issecretvalue and (issecretvalue(cur) or issecretvalue(max)) then
+	if ns.IsSecret(cur, max) then
 		return
 	end
 	max = math.min(MAX, max or 0)

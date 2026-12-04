@@ -16,7 +16,6 @@ local _, ns = ...
 -- addons). A secret target name is still shown (it goes straight to the
 -- font string); anything that has to be tested is skipped when secret.
 
-local LINE_COLOR = { 1, 0.82, 0 }
 local YOU = '|cffff4040You|r'
 local SEPARATOR = ' · '
 local LEVEL_PREFIX = '^' .. ((TOOLTIP_UNIT_LEVEL or 'Level %s'):match('^(.-)%%') or 'Level ')
@@ -29,10 +28,6 @@ local FACTION_ICONS = {
 }
 local FACTION_ICON_SIZE = 14
 local FACTION_DIMMED = 0.4 -- icon brightness when not PvP flagged; markup can't desaturate
-
-local function Secret(value)
-	return issecretvalue and issecretvalue(value)
-end
 
 local function Line(tooltip, i)
 	return _G[tooltip:GetName() .. 'TextLeft' .. i]
@@ -71,12 +66,12 @@ end
 local function LevelText(unit)
 	local level = ns.colors.LevelText(unit, true)
 	local isPlayer = UnitIsPlayer(unit)
-	if Secret(level) or Secret(isPlayer) then return end
+	if ns.IsSecret(level, isPlayer) then return end
 	local parts, words = { level }, CopyTable(CLASSIFICATION_WORDS)
 	if isPlayer then
 		local race = UnitRace(unit)
 		local className, class = UnitClass(unit)
-		if Secret(race) or Secret(className) or Secret(class) then return end
+		if ns.IsSecret(race, className, class) then return end
 		if race then
 			tinsert(parts, race:lower())
 			AddWords(words, race)
@@ -86,7 +81,7 @@ local function LevelText(unit)
 		end
 	else
 		local kind = UnitCreatureType(unit)
-		if Secret(kind) then return end
+		if ns.IsSecret(kind) then return end
 		if kind and kind ~= CREATURE_UNKNOWN then
 			tinsert(parts, kind:lower())
 			AddWords(words, kind)
@@ -121,7 +116,7 @@ local function RewriteLevel(tooltip, unit)
 	for i = 2, math.min(tooltip:NumLines(), 5) do
 		local line = Line(tooltip, i)
 		local text = line and line:GetText()
-		if text and not Secret(text) and text:find(LEVEL_PREFIX) then
+		if text and ns.IsKnown(text) and text:find(LEVEL_PREFIX) then
 			local new, words = LevelText(unit)
 			if not new then return end
 			local isPlayer = UnitIsPlayer(unit) -- known: LevelText checked it
@@ -150,10 +145,10 @@ end
 -- whose line goes (see Cleanup).
 local function Faction(tooltip, unit)
 	local faction, localized = UnitFactionGroup(unit)
-	if Secret(faction) or Secret(localized) or not FACTION_ICONS[faction] then return end
+	if ns.IsSecret(faction, localized) or not FACTION_ICONS[faction] then return end
 
 	local flagged = UnitIsPVP(unit)
-	flagged = Secret(flagged) or flagged -- unknown: shown as flagged
+	flagged = ns.IsSecret(flagged) or flagged -- unknown: shown as flagged
 
 	local right = _G[tooltip:GetName() .. 'TextRight1']
 	right:SetText(FactionIcon(faction, flagged))
@@ -173,7 +168,7 @@ local function Cleanup(tooltip)
 	local removed = false
 	for i = state.guilded and 3 or 2, tooltip:NumLines() do
 		local text = Line(tooltip, i):GetText()
-		if i ~= state.levelLine and text and not Secret(text) then
+		if i ~= state.levelLine and text and ns.IsKnown(text) then
 			local plain = Plain(text)
 			if plain == state.faction or plain == PVP_ENABLED or plain == PVP
 				or (state.words and Covered(plain, state.words)) then
@@ -194,14 +189,14 @@ local function TargetText(unit)
 	if not UnitExists(target) then return end
 	local canCompare = not (C_Secrets and C_Secrets.CanCompareUnitTokens) or C_Secrets.CanCompareUnitTokens(target, 'player')
 	local isYou = canCompare and UnitIsUnit(target, 'player')
-	if not Secret(isYou) and isYou then
+	if ns.IsKnown(isYou) and isYou then
 		return 'Target: ' .. YOU
 	end
 	local name = UnitName(target)
-	if not Secret(name) and name == nil then return end
+	if ns.IsKnown(name) and name == nil then return end
 	local isPlayer = UnitIsPlayer(target)
 	local class = UnitClassBase and UnitClassBase(target) or select(2, UnitClass(target))
-	if not Secret(name) and not Secret(isPlayer) and isPlayer and class and not Secret(class) and ns.colors.class[class] then
+	if ns.IsKnown(name) and ns.IsKnown(isPlayer) and isPlayer and class and ns.IsKnown(class) and ns.colors.class[class] then
 		name = ns.colors.class[class] .. name .. '|r'
 	end
 	return 'Target: ' .. name
@@ -213,13 +208,13 @@ local function Threat(tooltip, unit)
 	for i = 2, tooltip:NumLines() do
 		local line = Line(tooltip, i)
 		local text = line and line:GetText()
-		local percent = text and not Secret(text) and text:match(THREAT_LINE)
+		local percent = text and ns.IsKnown(text) and text:match(THREAT_LINE)
 		if percent then
 			return i, tonumber(percent)
 		end
 	end
 	local _, _, percent = UnitDetailedThreatSituation('player', unit)
-	if not Secret(percent) and percent ~= nil then
+	if ns.IsKnown(percent) and percent ~= nil then
 		return nil, math.floor(percent + 0.5)
 	end
 end
@@ -248,7 +243,7 @@ local function TargetLine(tooltip, unit)
 	end
 	local line = Line(tooltip, threatLine)
 	line:SetText(text)
-	line:SetTextColor(unpack(LINE_COLOR))
+	line:SetTextColor(unpack(ns.colors.ACCENT))
 	return true
 end
 
@@ -265,7 +260,7 @@ local function Snapshot(tooltip, key)
 	wipe(snapshot)
 	for i = 1, tooltip:NumLines() do
 		local text = Line(tooltip, i):GetText()
-		if Secret(text) then
+		if ns.IsSecret(text) then
 			snapshot[i] = '<secret>'
 		else
 			snapshot[i] = text and text:gsub('|', '||') or '<nil>'
@@ -306,11 +301,11 @@ local function OnUnit(tooltip)
 		return
 	end
 	local _, unit = tooltip:GetUnit()
-	if not unit or Secret(unit) then return end
+	if not unit or ns.IsSecret(unit) then return end
 
 	Snapshot(tooltip, 'made')
 	local guild = GetGuildInfo(unit)
-	local guilded = Secret(guild) or guild ~= nil
+	local guilded = ns.IsSecret(guild) or guild ~= nil
 	local levelLine, words = RewriteLevel(tooltip, unit)
 	local faction = Faction(tooltip, unit)
 	tooltip.miniuiUnit = { levelLine = levelLine, words = words, faction = faction, guilded = guilded }
@@ -323,7 +318,7 @@ end
 
 local function HasText(fontString)
 	local text = fontString:GetText()
-	return Secret(text) or (text ~= nil and text ~= '')
+	return ns.IsSecret(text) or (text ~= nil and text ~= '')
 end
 
 -- Sets the bottom padding so the space under the last line with text equals
@@ -343,7 +338,7 @@ local function FitBottom(tooltip)
 	local top, bottom = tooltip:GetTop(), tooltip:GetBottom()
 	local firstTop, lastBottom = Line(tooltip, 1):GetTop(), last:GetBottom()
 	-- A line with secret text has a secret rect (a unit name in combat).
-	if Secret(top) or Secret(bottom) or Secret(firstTop) or Secret(lastBottom) then return end
+	if ns.IsSecret(top, bottom, firstTop, lastBottom) then return end
 	if not (top and bottom and firstTop and lastBottom) then return end
 	local excess = (lastBottom - bottom) - (top - firstTop)
 	if math.abs(excess) * tooltip:GetEffectiveScale() < 0.5 then return end
@@ -440,7 +435,7 @@ local function ShortenStats(tooltip)
 	for i = 2, tooltip:NumLines() do
 		local line = _G[name .. 'TextLeft' .. i]
 		local text = line and line:GetText()
-		if text and not Secret(text) then
+		if text and ns.IsKnown(text) then
 			local short = Shorten(text)
 			if short then
 				line:SetText(short)

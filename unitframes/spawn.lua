@@ -83,14 +83,7 @@ oUF:Factory(function(self)
 	end
 
 	-- Blizzard's raid frames.
-	local hidden = CreateFrame('Frame')
-	hidden:Hide()
-	for _, name in ipairs({ 'CompactRaidFrameManager', 'CompactRaidFrameContainer' }) do
-		local frame = _G[name]
-		if frame then
-			frame:SetParent(hidden)
-		end
-	end
+	ns.HideBlizzard({ 'CompactRaidFrameManager', 'CompactRaidFrameContainer' })
 
 	-- Boss frames: party's mirror image, a column under the target frame,
 	-- right edges aligned, 1px apart. Each shows while its boss exists.

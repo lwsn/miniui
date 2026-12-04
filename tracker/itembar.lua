@@ -21,7 +21,7 @@ local T = ns.tracker
 local MAX_BUTTONS = 6
 local GAP = 6 -- UI units between the bar and the tracker below it
 local RANGE_INTERVAL = 0.2
-local OUT_OF_RANGE = { 1, 0.3, 0.3 } -- as the action bars
+local OUT_OF_RANGE = ns.colors.icon.OUT_OF_RANGE
 
 _G['BINDING_NAME_CLICK miniuiQuestItem1:LeftButton'] = 'Closest quest item'
 
@@ -32,7 +32,6 @@ T.itemBar = holder
 holder.gap = GAP
 
 local buttons = {}
-local pending = false
 
 -- Buttons ----------------------------------------------------------------------------
 
@@ -45,15 +44,7 @@ local function UpdateCooldown(button)
 	if not index then
 		return
 	end
-	-- A duration object carries hidden values straight to the widgets.
-	local start, duration, enable = GetQuestLogSpecialItemCooldown(index)
-	if not (issecretvalue and issecretvalue(enable)) and (not enable or enable == 0) then
-		start, duration = 0, 0
-	end
-	button.duration = button.duration or C_DurationUtil.CreateDuration()
-	button.duration:SetTimeFromStart(start or 0, duration or 0)
-	button.cooldown:SetCooldownFromDurationObject(button.duration)
-	ns.SetButtonTimer(button, button.duration)
+	ns.SetButtonCooldown(button, GetQuestLogSpecialItemCooldown(index))
 end
 
 local function UpdateRange(button)
@@ -82,10 +73,6 @@ local function OnEnter(button)
 	end
 end
 
-local function OnLeave()
-	GameTooltip:Hide()
-end
-
 local function CreateButton(i)
 	local button = CreateFrame('Button', 'miniuiQuestItem' .. i, holder, 'SecureActionButtonTemplate')
 	button:RegisterForClicks('AnyUp', 'AnyDown') -- the template honours the cast-on-key-down setting
@@ -93,7 +80,7 @@ local function CreateButton(i)
 	ns.SkinButton(button, true)
 	button.binding = 'CLICK miniuiQuestItem' .. i .. ':LeftButton'
 	button:SetScript('OnEnter', OnEnter)
-	button:SetScript('OnLeave', OnLeave)
+	button:SetScript('OnLeave', GameTooltip_Hide)
 	button:SetScript('OnUpdate', OnUpdate)
 	buttons[i] = button
 	return button
@@ -157,13 +144,7 @@ end
 
 -- Layout ------------------------------------------------------------------------------
 
-local function Refresh()
-	if InCombatLockdown() then
-		pending = true
-		return
-	end
-	pending = false
-
+local function Layout()
 	local items = Collect()
 	local count = math.min(#items, MAX_BUTTONS)
 	local px = ns.Pixels(holder, 1)
@@ -204,26 +185,20 @@ local function Refresh()
 	end
 end
 
+-- Out of combat only: the buttons are protected.
+local function Refresh()
+	ns.RunOutOfCombat(Layout)
+end
+
 -- Re-sort as you move, with the tracker.
 tinsert(T.onMove, Refresh)
 
-local throttled = false
-local function Schedule()
-	if throttled then
-		return
-	end
-	throttled = true
-	C_Timer.After(0.2, function()
-		throttled = false
-		Refresh()
-	end)
-end
+local Schedule = ns.Coalesce(Refresh, 0.2)
 
 holder:RegisterEvent('PLAYER_ENTERING_WORLD')
 holder:RegisterEvent('QUEST_LOG_UPDATE')
 holder:RegisterEvent('QUEST_WATCH_LIST_CHANGED')
 holder:RegisterEvent('ZONE_CHANGED_NEW_AREA')
-holder:RegisterEvent('PLAYER_REGEN_ENABLED')
 holder:RegisterEvent('BAG_UPDATE_COOLDOWN')
 holder:RegisterEvent('UPDATE_BINDINGS')
 holder:RegisterEvent('UI_SCALE_CHANGED')
@@ -238,10 +213,6 @@ holder:SetScript('OnEvent', function(_, event)
 	elseif event == 'UPDATE_BINDINGS' then
 		for _, button in ipairs(buttons) do
 			ns.UpdateHotkey(button)
-		end
-	elseif event == 'PLAYER_REGEN_ENABLED' then
-		if pending then
-			Refresh()
 		end
 	else
 		Schedule()

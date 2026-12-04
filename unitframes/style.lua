@@ -5,7 +5,6 @@ local Pixels, Snap, CreateText = ns.Pixels, ns.Snap, ns.CreateText
 
 local TEXTURE = ns.media.texture
 local HEALTH_HEIGHT = ns.layout.healthHeight
-local POWER_HEIGHT = 16
 local PADDING = 1 -- physical pixels between the backdrop edge and the bars, and between bars
 local PARTY_WIDTH = 140
 local PARTY_POWER_HEIGHT = 4
@@ -134,7 +133,7 @@ end
 -- or unknown, which keep the health curve. A secret reaction counts as unknown.
 local function ReactionColors(unit)
 	local reaction = UnitReaction(unit, 'player')
-	if reaction == nil or (issecretvalue and issecretvalue(reaction)) then
+	if reaction == nil or ns.IsSecret(reaction) then
 		return
 	elseif reaction <= 3 then
 		return ns.colors.hostile
@@ -175,7 +174,7 @@ local function Layout(self)
 	-- Bar heights are snapped on their own and the frame is built from them,
 	-- so the health bar is exactly as tall as an action button.
 	local healthHeight = Snap(self, HEALTH_HEIGHT)
-	local powerHeight = Snap(self, POWER_HEIGHT)
+	local powerHeight = Snap(self, ns.layout.barHeight)
 	-- As wide as action bar 1, or the player's aura columns if wider.
 	self:SetSize(Pixels(self, ns.layout.UnitFramePixels(self)), healthHeight + powerHeight + 3 * pad)
 
@@ -183,7 +182,7 @@ local function Layout(self)
 	-- pixel, so the backdrop shows as a 1px outline and a 1px divider.
 	local backdrop = self:CreateTexture(nil, 'BACKGROUND')
 	backdrop:SetAllPoints()
-	backdrop:SetColorTexture(0, 0, 0, 0.8)
+	backdrop:SetColorTexture(unpack(ns.colors.BACKDROP))
 
 	-- Power
 	local Power = CreateBar(self)
@@ -212,14 +211,14 @@ local function Layout(self)
 	Castbar:SetHeight(math.max(pad, healthHeight - powerHeight - pad))
 	self.Castbar = Castbar
 
-	-- Black edges, all 0.8 like the frame's and never overlapping, so every
+	-- Black edges, all BACKDROP like the frame's and never overlapping, so every
 	-- border pixel is the same shade. The frame's own backdrop supplies the
 	-- cast bar's top edge and the icon's edges beside the power bar.
 	local function Edge(point1, rel1, relPoint1, x1, y1, point2, rel2, relPoint2, x2, y2)
 		local edge = Castbar:CreateTexture(nil, 'BACKGROUND', nil, -8)
 		Point(self, edge, point1, rel1, relPoint1, x1, y1)
 		Point(self, edge, point2, rel2, relPoint2, x2, y2)
-		edge:SetColorTexture(0, 0, 0, 0.8)
+		edge:SetColorTexture(unpack(ns.colors.BACKDROP))
 	end
 
 	-- Cast bar: inner side and bottom (the icon's edge is its outer side).
@@ -242,14 +241,14 @@ local function Layout(self)
 	shield:SetTexture(TEXTURE)
 	Castbar.Shield = shield
 
-	local spell = CreateText(Castbar, 12, 'semibold')
+	local spell = CreateText(Castbar, unpack(ns.text.bar))
 	Point(self, spell, 'LEFT', 4, 0)
 	Point(self, spell, 'RIGHT', Castbar, 'RIGHT', -40, 0)
 	Justify(self, spell, 'LEFT')
 	spell:SetWordWrap(false)
 	Castbar.Text = spell
 
-	local time = CreateText(Castbar, 12, 'semibold')
+	local time = CreateText(Castbar, unpack(ns.text.bar))
 	Point(self, time, 'RIGHT', Castbar, 'RIGHT', -4, 0)
 	Justify(self, time, 'RIGHT')
 	Castbar.Time = time
@@ -273,7 +272,7 @@ local function Layout(self)
 		local edge = alt:CreateTexture(nil, 'BACKGROUND', nil, -8)
 		Point(self, edge, point1, rel1, relPoint1, x1, y1)
 		Point(self, edge, point2, rel2, relPoint2, x2, y2)
-		edge:SetColorTexture(0, 0, 0, 0.8)
+		edge:SetColorTexture(unpack(ns.colors.BACKDROP))
 	end
 	AltEdge('TOPLEFT', self, 'BOTTOMLEFT', 0, 0, 'BOTTOMRIGHT', alt, 'BOTTOMLEFT', 0, -pad)
 	AltEdge('TOPLEFT', alt, 'BOTTOMLEFT', 0, 0, 'BOTTOMRIGHT', alt, 'BOTTOMRIGHT', pad, -pad)
@@ -304,13 +303,13 @@ local function Layout(self)
 	-- The name takes whatever the health text leaves free.
 	Point(self, name, 'RIGHT', hp, 'LEFT', -8, 0)
 
-	local pp = CreateText(Power, 12, 'semibold')
+	local pp = CreateText(Power, unpack(ns.text.bar))
 	Point(self, pp, 'RIGHT', -4, 0)
 	Justify(self, pp, 'RIGHT')
 	Power.Text = pp -- coloured by ApplyPowerColors
 
 	-- Level opposite the power text; coloured by its tag.
-	local level = CreateText(Power, 12, 'semibold')
+	local level = CreateText(Power, unpack(ns.text.bar))
 	Point(self, level, 'LEFT', 4, 0)
 	Justify(self, level, 'LEFT')
 	self.LevelText = level
@@ -345,7 +344,7 @@ local function RaidSize(frame, kind)
 	if kind == 'medium' then
 		return width, Snap(frame, HEALTH_HEIGHT)
 	end
-	return width, Snap(frame, POWER_HEIGHT)
+	return width, Snap(frame, ns.layout.barHeight)
 end
 
 -- bare: health and name only (large raids).
@@ -354,7 +353,7 @@ local function LayoutParty(self, bare)
 
 	local backdrop = self:CreateTexture(nil, 'BACKGROUND')
 	backdrop:SetAllPoints()
-	backdrop:SetColorTexture(0, 0, 0, 0.8)
+	backdrop:SetColorTexture(unpack(ns.colors.BACKDROP))
 
 	if bare then
 		local Health = CreateBar(self)
@@ -384,7 +383,7 @@ local function LayoutParty(self, bare)
 	Point(self, Health, 'BOTTOMRIGHT', Power, 'TOPRIGHT', 0, pad)
 	self.Health = Health
 
-	local name = CreateText(Health, 12, 'semibold') -- as the player's power text
+	local name = CreateText(Health, unpack(ns.text.bar)) -- as the player's power text
 	Point(self, name, 'LEFT', 4, 0)
 	Justify(self, name, 'LEFT')
 	name:SetWordWrap(false)
@@ -409,12 +408,12 @@ local function LayoutSmall(self, partyPet)
 		local _, height = PartySize(self)
 		self:SetSize(Snap(self, PARTY_POWER_HEIGHT) + 2 * pad, height)
 	else
-		self:SetSize(Snap(self, POWER_HEIGHT) + 2 * pad, Snap(self, HEALTH_HEIGHT) + 2 * pad)
+		self:SetSize(Snap(self, ns.layout.barHeight) + 2 * pad, Snap(self, HEALTH_HEIGHT) + 2 * pad)
 	end
 
 	local backdrop = self:CreateTexture(nil, 'BACKGROUND')
 	backdrop:SetAllPoints()
-	backdrop:SetColorTexture(0, 0, 0, 0.8)
+	backdrop:SetColorTexture(unpack(ns.colors.BACKDROP))
 
 	local Health = CreateBar(self)
 	Health:SetPoint('TOPLEFT', pad, -pad)
@@ -523,22 +522,17 @@ end
 -- Group headers can spawn frames mid-fight, when registering clicks is
 -- protected; those wait for the fight to end (left click works meanwhile).
 local pendingClicks = {}
-local clicksWaiter = CreateFrame('Frame')
-clicksWaiter:SetScript('OnEvent', function(self)
+
+local function FlushClicks()
 	for frame in pairs(pendingClicks) do
 		frame:RegisterForClicks('AnyUp')
 	end
 	wipe(pendingClicks)
-	self:UnregisterEvent('PLAYER_REGEN_ENABLED')
-end)
+end
 
 local function RegisterClicks(frame)
-	if InCombatLockdown() then
-		pendingClicks[frame] = true
-		clicksWaiter:RegisterEvent('PLAYER_REGEN_ENABLED')
-	else
-		frame:RegisterForClicks('AnyUp')
-	end
+	pendingClicks[frame] = true
+	ns.RunOutOfCombat(FlushClicks)
 end
 
 local function Style(self, unit)
@@ -616,19 +610,15 @@ end
 -- Health text: 'Dead', 'Ghost' or 'Offline' in place of the percentage, not
 -- before it (oUF joins separate tags, giving 'Dead0'). Status checks that
 -- come back hidden are skipped and the percentage shows.
-local function Known(value)
-	return not (issecretvalue and issecretvalue(value))
-end
-
 oUF.Tags.Methods['miniui:health'] = function(unit)
 	local connected = UnitIsConnected(unit)
-	if Known(connected) and not connected then
+	if ns.IsKnown(connected) and not connected then
 		return 'Offline'
 	end
 	local dead, ghost = UnitIsDead(unit), UnitIsGhost(unit)
-	if Known(dead) and dead then
+	if ns.IsKnown(dead) and dead then
 		return 'Dead'
-	elseif Known(ghost) and ghost then
+	elseif ns.IsKnown(ghost) and ghost then
 		return 'Ghost'
 	end
 	return string.format('%d', UnitHealthPercent(unit, true, CurveConstants.ScaleTo100))
@@ -642,7 +632,7 @@ oUF.Tags.Events['miniui:health'] = 'UNIT_HEALTH UNIT_MAXHEALTH UNIT_CONNECTION P
 -- only a player's first name, and oUF knows to ask NameUtil for the full one.
 oUF.Tags.Methods['miniui:name'] = function(unit, realUnit, max)
 	local isPlayer = UnitIsPlayer(unit)
-	local person = not (issecretvalue and issecretvalue(isPlayer)) and isPlayer
+	local person = ns.IsKnown(isPlayer) and isPlayer
 	return ns.AbbreviateName(oUF.Tags.Methods.name(unit, realUnit), tonumber(max), person)
 end
 oUF.Tags.Events['miniui:name'] = 'UNIT_NAME_UPDATE'

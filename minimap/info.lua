@@ -4,17 +4,14 @@ local _, ns = ...
 -- zone name on the left and player coordinates on the right; over the map,
 -- the clock (HH:MM, local time) bottom left and durability bottom right.
 -- Clicking the clock opens the calendar.
--- Outlined, since it's drawn over the map and the world. Same size as the
--- tracking bar text. A small envelope icon in the top right corner shows while there's
--- unread mail.
+-- Outlined, since it's drawn over the map and the world, in the type of the
+-- chat's tab row (ns.text.tab). A small envelope icon in the top right
+-- corner shows while there's unread mail.
 --
 -- Durability is the most worn equipped item's, in %: white when fine,
 -- through yellow to orange at 20%, red once anything is broken. Hovering it
 -- lists every slot.
 
-local TEXT_SIZE = 12 -- matches the XP bar
-local INSET = 4 -- UI units from the map's edges
-local ROW_HEIGHT = 20 -- UI units: the zone row above the map, like the chat's tab row
 local MAIL_PIXELS = 18 -- mail icon size, 1px border included
 local MAIL_ICON = [[Interface\Icons\INV_Letter_15]]
 local COORDS_INTERVAL = 0.2 -- seconds between coordinate updates
@@ -54,7 +51,7 @@ local overlay = CreateFrame('Frame', nil, ns.minimap)
 overlay:SetAllPoints(Minimap)
 
 local function Text()
-	local fs = ns.CreateText(overlay, TEXT_SIZE, 'semibold', 'OUTLINE')
+	local fs = ns.CreateText(overlay, unpack(ns.text.tab))
 	fs:SetWordWrap(false)
 	return fs
 end
@@ -63,15 +60,15 @@ end
 -- meter's title row beside it (meters/damagemeter.lua); its height is
 -- snapped in PlaceMail.
 local coords = Text()
-coords:SetPoint('BOTTOMRIGHT', ns.minimap, 'TOPRIGHT', -INSET, 0)
+coords:SetPoint('BOTTOMRIGHT', ns.minimap, 'TOPRIGHT', -ns.layout.textInset, 0)
 
 local zone = Text()
-zone:SetPoint('BOTTOMLEFT', ns.minimap, 'TOPLEFT', INSET, 0)
-zone:SetPoint('RIGHT', coords, 'LEFT', -INSET, 0)
+zone:SetPoint('BOTTOMLEFT', ns.minimap, 'TOPLEFT', ns.layout.textInset, 0)
+zone:SetPoint('RIGHT', coords, 'LEFT', -ns.layout.textInset, 0)
 zone:SetJustifyH('LEFT')
 
 local clock = Text()
-clock:SetPoint('BOTTOMLEFT', INSET, INSET)
+clock:SetPoint('BOTTOMLEFT', ns.layout.textInset, ns.layout.textInset)
 
 -- Takes the mouse over the text only, like the durability below.
 local clockButton = CreateFrame('Button', nil, overlay)
@@ -86,7 +83,7 @@ clockButton:SetScript('OnClick', function()
 end)
 
 local durability = Text()
-durability:SetPoint('BOTTOMRIGHT', -INSET, INSET)
+durability:SetPoint('BOTTOMRIGHT', -ns.layout.textInset, ns.layout.textInset)
 
 -- Takes the mouse over the text only, so the map around it stays clickable.
 local durabilityHover = CreateFrame('Frame', nil, overlay)
@@ -108,7 +105,7 @@ mailIcon:SetTexture(MAIL_ICON)
 mailIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 
 local function PlaceMail()
-	local rowHeight = ns.Snap(overlay, ROW_HEIGHT)
+	local rowHeight = ns.Snap(overlay, ns.layout.rowHeight)
 	zone:SetHeight(rowHeight)
 	coords:SetHeight(rowHeight)
 
@@ -156,7 +153,7 @@ local function UpdateCoords()
 	local position = mapID and C_Map.GetPlayerMapPosition(mapID, 'player')
 	if position then
 		local x, y = position:GetXY()
-		if x and y and not (issecretvalue and (issecretvalue(x) or issecretvalue(y))) and (x > 0 or y > 0) then
+		if x and y and ns.IsKnown(x, y) and (x > 0 or y > 0) then
 			coords:SetFormattedText('%.1f, %.1f', x * 100, y * 100)
 			return
 		end

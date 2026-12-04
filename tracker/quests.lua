@@ -453,6 +453,4 @@ function module:OnBlockHeaderEnter(block)
 	GameTooltip:SetQuestPartyProgress(block.id)
 end
 
-function module:OnBlockHeaderLeave()
-	GameTooltip:Hide()
-end
+module.OnBlockHeaderLeave = GameTooltip_Hide
