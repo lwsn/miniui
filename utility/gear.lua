@@ -523,10 +523,18 @@ local function AttachRows()
 end
 
 -- The character frame may load on demand; try at login and as addons load.
+-- The standalone PawnSets addon does the same, so stand down when it's loaded
+-- (checked at login, when every addon has loaded).
 local loader = CreateFrame('Frame')
 loader:RegisterEvent('PLAYER_LOGIN')
-loader:RegisterEvent('ADDON_LOADED')
-loader:SetScript('OnEvent', function(self)
+loader:SetScript('OnEvent', function(self, event)
+	if event == 'PLAYER_LOGIN' then
+		if C_AddOns.IsAddOnLoaded('PawnSets') then
+			self:UnregisterAllEvents()
+			return
+		end
+		self:RegisterEvent('ADDON_LOADED')
+	end
 	local rows, popup = AttachRows(), AttachPopup()
 	if rows and popup then self:UnregisterAllEvents() end
 end)
