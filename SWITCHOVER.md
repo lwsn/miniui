@@ -67,5 +67,3 @@ contents are the same.
   Use `git add -- PawnSets`, or delete the old branch:
   `git branch -d pawnsets && git push origin --delete pawnsets`.
 - **New addon:** add `!/<Folder>/` to `.gitignore`.
-- **`miniui/.pkgmeta`** is no longer at the repo root. If the BigWigs
-  packager is ever used, it needs a root `.pkgmeta` (with `move-folders`).
