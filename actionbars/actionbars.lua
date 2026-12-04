@@ -4,7 +4,8 @@ local _, ns = ...
 -- player and target frames hung off its sides (see unitframes/spawn.lua).
 -- Bars 2 and 3 are single rows of 12 either side of the XP and reputation
 -- bars' column at the bottom centre (statusbars/statusbars.lua),
--- bottom-aligned with it. The chat sits left of bar 2 and the minimap right
+-- bottom-aligned with it. Their buttons are as wide as bar 1's but only as
+-- tall as a reputation bar, styled like auras (ns.SkinButton's wide mode). The chat sits left of bar 2 and the minimap right
 -- of bar 3. Every size and offset is a whole number of physical pixels,
 -- starting from a pixel-aligned origin, so 1px gaps stay 1px.
 --
@@ -27,8 +28,8 @@ local NUM = 12 -- buttons per bar
 -- bars' keybinds.
 local BARS = {
 	{ side = 'CENTER', columns = ns.layout.mainColumns, binding = 'ACTIONBUTTON', paging = true }, -- actions 1-12, paged
-	{ side = 'LEFT', columns = 12, binding = 'MULTIACTIONBAR1BUTTON', offset = 60 }, -- bar 2 (bottom left): 61-72
-	{ side = 'RIGHT', columns = 12, binding = 'MULTIACTIONBAR2BUTTON', offset = 48 }, -- bar 3 (bottom right): 49-60
+	{ side = 'LEFT', columns = 12, binding = 'MULTIACTIONBAR1BUTTON', offset = 60, wide = true }, -- bar 2 (bottom left): 61-72
+	{ side = 'RIGHT', columns = 12, binding = 'MULTIACTIONBAR2BUTTON', offset = 48, wide = true }, -- bar 3 (bottom right): 49-60
 }
 
 -- Icon states, in priority order. Tints multiply the icon.
@@ -160,6 +161,7 @@ local function UpdateCooldown(button)
 	local cooldown = button.cooldown
 	if not action or not HasAction(action) then
 		cooldown:Clear()
+		ns.SetButtonTimer(button, nil)
 		return
 	end
 	-- Duration objects carry hidden values straight to the widget.
@@ -170,6 +172,7 @@ local function UpdateCooldown(button)
 		else
 			cooldown:Clear()
 		end
+		ns.SetButtonTimer(button, duration)
 		return
 	end
 	local start, duration, _, modRate = GetActionCooldown(action)
@@ -255,7 +258,7 @@ local function OnAttributeChanged(button, name, value)
 	end
 end
 
-local function CreateButton(name, parent, binding, action)
+local function CreateButton(name, parent, binding, action, wide)
 	local button = CreateFrame('CheckButton', name, parent, 'SecureActionButtonTemplate')
 	button.binding = binding
 	button:SetAttribute('type', 'action')
@@ -272,7 +275,7 @@ local function CreateButton(name, parent, binding, action)
 	-- go off, no event comes to uncheck it.
 	button:HookScript('PostClick', UpdateChecked)
 
-	ns.SkinButton(button)
+	ns.SkinButton(button, wide)
 
 	return button
 end
@@ -281,7 +284,7 @@ for barIndex, def in ipairs(BARS) do
 	def.buttons = {}
 	for i = 1, NUM do
 		local name = barIndex == 1 and 'miniuiActionButton' .. i or ('miniuiActionBar%dButton%d'):format(barIndex, i)
-		local button = CreateButton(name, def.frame, def.binding .. i, (def.offset or 0) + i)
+		local button = CreateButton(name, def.frame, def.binding .. i, (def.offset or 0) + i, def.wide)
 		if def.paging then
 			bar:SetFrameRef('button' .. i, button)
 		end
@@ -315,7 +318,9 @@ bar:SetAttribute('_onstate-page', ([[
 local function Layout()
 	local px = ns.Pixels(bar, 1)
 	local size = ns.layout.ButtonPixels(bar)
-	local step = size + ns.layout.buttonSpacing
+	local spacing = ns.layout.buttonSpacing
+	-- Wide buttons: a reputation bar's height, border included.
+	local short = ns.layout.MeterBarPixels(bar) + 2
 
 	local below = {} -- per side: the bar the next one stacks on
 	for _, def in ipairs(BARS) do
@@ -323,7 +328,8 @@ local function Layout()
 		local columns = def.columns
 		local rows = math.ceil(NUM / columns)
 		local width = ns.layout.GridPixels(bar, columns)
-		local height = ns.layout.GridPixels(bar, rows)
+		local tall = def.wide and short or size
+		local height = rows * tall + (rows - 1) * spacing
 		frame:SetSize(width * px, height * px)
 		frame:ClearAllPoints()
 		if def.side == 'CENTER' then
@@ -342,9 +348,12 @@ local function Layout()
 		for i, button in ipairs(def.buttons) do
 			local col = (i - 1) % columns
 			local row = math.floor((i - 1) / columns)
-			button:SetSize(size * px, size * px)
+			button:SetSize(size * px, tall * px)
 			button:ClearAllPoints()
-			button:SetPoint('TOPLEFT', frame, 'TOPLEFT', col * step * px, -row * step * px)
+			button:SetPoint('TOPLEFT', frame, 'TOPLEFT', col * (size + spacing) * px, -row * (tall + spacing) * px)
+			if def.wide then
+				ns.CropWideIcon(button, size, tall)
+			end
 		end
 	end
 

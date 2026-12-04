@@ -64,6 +64,7 @@ else
 	durationFormatter:SetMinInterval(Enum.SecondsFormatterInterval.Seconds)
 	durationFormatter:SetMillisecondsThreshold(10)
 end
+ns.auras.durationFormatter = durationFormatter -- also the wide action buttons' cooldown text
 
 -- Button initializer, shared by unit frame and standalone containers.
 -- Signature matches oUF's CreateButton override: (element, options, button).
