@@ -48,8 +48,9 @@ contents are the same.
 - `update-addons.sh` moved from `miniui/tools/` to `.tools/`.
 - **Restart the client** (not just `/rl`) so the new `PawnSets` folder shows up
   in the addon list. It needs Pawn installed and enabled.
-- With PawnSets enabled, miniui's own copy of the Pawn gear feature turns
-  itself off at login, so you don't get two scale dropdowns.
+- miniui no longer has the Pawn gear feature (the scale dropdown and refresh
+  buttons); PawnSets does. miniui's login check lists PawnSets as a
+  companion addon if it's missing.
 
 ## Notes
 

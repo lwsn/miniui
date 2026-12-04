@@ -14,6 +14,7 @@ local ADDONS = { -- folder names
 	'!BugGrabber',
 	'BugSack',
 	'Pawn',
+	'PawnSets',
 	'Auctionator',
 	'DoesItDie',
 }

@@ -3,7 +3,7 @@
 ## Notes: Personal interface modifications.
 ## Version: @project-version@
 ## AllowLoadGameType: standard, camelot
-## OptionalDeps: Clique, DoesItDie, Pawn
+## OptionalDeps: Clique, DoesItDie
 ## X-oUF: miniui_oUF
 ## SavedVariables: miniuiDevDB
 ## SavedVariablesPerCharacter: miniuiXPDB, miniuiChatDB, miniuiTrackerDB, miniuiMeterDB, miniuiWaypointDB
@@ -46,7 +46,6 @@ utility\questrewards.lua
 utility\windows.lua
 utility\waypoint.lua
 utility\fader.lua
-utility\gear.lua
 utility\companions.lua
 
 dev\fontsampler.lua
