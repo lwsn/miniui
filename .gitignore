@@ -1,0 +1,7 @@
+# The repo root is Interface/AddOns. Only my own addons are tracked; the
+# third-party ones next to them are not. Add a line per new addon.
+/*
+!/.gitignore
+!/*.md
+!/miniui/
+!/PawnSets/
