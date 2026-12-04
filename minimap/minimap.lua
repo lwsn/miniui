@@ -3,9 +3,9 @@ local _, ns = ...
 -- Square minimap with a 1px black border, as tall as the damage meter's
 -- rows (ns.layout.MeterPixels; about action bar 1's width), right of
 -- action bar 3 and bottom-aligned with it: the chat's mirror image
--- (chat/chat.lua). If that would run into the bag buttons (small screens),
--- it stands on them instead, right edges aligned. Damage meters will go
--- beside it, the two as wide as the chat.
+-- (chat/chat.lua). The damage meter goes right of it (meters/damagemeter.lua),
+-- the two as wide as the chat (ns.layout.SideWidth): the cluster. The bag
+-- buttons are on top of bar 3, out of its way.
 --
 -- Worked out in screen coordinates from bar 3's edges rather than anchored
 -- to it, like the chat: bar 3 is protected, and anchoring to it would
@@ -13,8 +13,6 @@ local _, ns = ...
 --
 -- Blizzard's minimap cluster (zone text, clock, tracking, mail and so on) is
 -- hidden; the Minimap frame itself is moved out of it.
-
-local GAP = 1 -- physical pixels from bar 3 and the bag buttons
 
 -- Holder: the map plus its 1px border. Other modules anchor to this.
 local holder = CreateFrame('Frame', 'miniuiMinimap', UIParent)
@@ -43,15 +41,12 @@ local function Place()
 
 	local bar3 = ns.actionbar and ns.actionbar.bar3
 	if bar3 and bar3:GetRight() then
-		local gap = GAP * px
+		local gap = ns.layout.gap * px
 		local width = outer * px
 		local left = bar3:GetRight() + gap
 		local bottom = bar3:GetBottom()
-		local bags = ns.bags
-		if bags and bags:GetLeft() and left + width > bags:GetLeft() - gap and bottom < bags:GetTop() then
-			left = bags:GetRight() - width
-			bottom = bags:GetTop() + gap
-		end
+		-- Map and meter together, as wide as the chat; at least the map.
+		holder.clusterWidth = math.max(width, ns.layout.SideWidth(holder) or width)
 		holder:SetSize(width, width)
 		holder:ClearAllPoints()
 		holder:SetPoint('BOTTOMLEFT', UIParent, 'BOTTOMLEFT', left, bottom)
@@ -161,4 +156,3 @@ holder:SetScript('OnEvent', function(_, event, name)
 		Place()
 	end
 end)
-holder.Place = Place -- bags/bags.lua, once the bag buttons are placed

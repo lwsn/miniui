@@ -2,12 +2,14 @@ local _, ns = ...
 local T = ns.tracker
 
 -- Quest items on a bar of their own (SylingTracker's item bar), closest
--- quest first, so the top button is always the item you most likely want
+-- quest first, so the first button is always the item you most likely want
 -- (Kaliel's Tracker's "active button"). It has a key binding: "Closest quest
 -- item" in the key bindings, in a miniui section of its own (Bindings.xml).
 --
--- A vertical column just right of the tracker's top, buttons styled like the
--- action bars and sharing their 1px border. Using a quest item is protected,
+-- A row at the top left of the screen, in the stance bar's wide buttons
+-- (actionbars/stance.lua), ns.layout.edge from each edge of the corner,
+-- buttons sharing their 1px border. The tracker starts below it while it
+-- shows (tracker/core.lua). Using a quest item is protected,
 -- so these are secure buttons: the bar is fixed in place, and its contents
 -- (which items, in what order) only change out of combat. Cooldowns, counts
 -- and range still update in combat.
@@ -17,7 +19,7 @@ local T = ns.tracker
 -- meant to show (showItemWhenComplete).
 
 local MAX_BUTTONS = 6
-local GAP = 6 -- UI units between the bar and the tracker
+local GAP = 6 -- UI units between the bar and the tracker below it
 local RANGE_INTERVAL = 0.2
 local OUT_OF_RANGE = { 1, 0.3, 0.3 } -- as the action bars
 
@@ -27,6 +29,7 @@ local holder = CreateFrame('Frame', 'miniuiQuestItems', UIParent)
 holder:SetFrameStrata('LOW')
 holder:Hide()
 T.itemBar = holder
+holder.gap = GAP
 
 local buttons = {}
 local pending = false
@@ -42,10 +45,15 @@ local function UpdateCooldown(button)
 	if not index then
 		return
 	end
+	-- A duration object carries hidden values straight to the widgets.
 	local start, duration, enable = GetQuestLogSpecialItemCooldown(index)
-	if start then
-		CooldownFrame_Set(button.cooldown, start, duration, enable)
+	if not (issecretvalue and issecretvalue(enable)) and (not enable or enable == 0) then
+		start, duration = 0, 0
 	end
+	button.duration = button.duration or C_DurationUtil.CreateDuration()
+	button.duration:SetTimeFromStart(start or 0, duration or 0)
+	button.cooldown:SetCooldownFromDurationObject(button.duration)
+	ns.SetButtonTimer(button, button.duration)
 end
 
 local function UpdateRange(button)
@@ -69,7 +77,7 @@ end
 local function OnEnter(button)
 	local index = LogIndex(button)
 	if index then
-		GameTooltip:SetOwner(button, 'ANCHOR_RIGHT')
+		GameTooltip_SetDefaultAnchor(GameTooltip, button)
 		GameTooltip:SetQuestLogSpecialItem(index)
 	end
 end
@@ -82,7 +90,7 @@ local function CreateButton(i)
 	local button = CreateFrame('Button', 'miniuiQuestItem' .. i, holder, 'SecureActionButtonTemplate')
 	button:RegisterForClicks('AnyUp', 'AnyDown') -- the template honours the cast-on-key-down setting
 	button:SetAttribute('type', 'item')
-	ns.SkinButton(button)
+	ns.SkinButton(button, true)
 	button.binding = 'CLICK miniuiQuestItem' .. i .. ':LeftButton'
 	button:SetScript('OnEnter', OnEnter)
 	button:SetScript('OnLeave', OnLeave)
@@ -160,19 +168,21 @@ local function Refresh()
 	local count = math.min(#items, MAX_BUTTONS)
 	local px = ns.Pixels(holder, 1)
 	local size = ns.layout.ButtonPixels(holder)
+	local tall = ns.layout.WideButtonPixels(holder)
 	local step = size + ns.layout.buttonSpacing
 
 	holder:ClearAllPoints()
-	local left = math.floor(T.LEFT / px + 0.5) + math.floor(T.WIDTH / px + 0.5) + math.floor(GAP / px + 0.5)
-	holder:SetPoint('TOPLEFT', UIParent, 'TOPLEFT', left * px, -math.floor(T.TOP / px + 0.5) * px)
-	holder:SetSize(size * px, math.max(1, ns.layout.GridPixels(holder, math.max(count, 1))) * px)
+	holder:SetPoint('TOPLEFT', UIParent, 'TOPLEFT',
+		ns.layout.EdgePixels(holder) * px, -ns.layout.EdgePixels(holder) * px)
+	holder:SetSize(math.max(1, ns.layout.GridPixels(holder, math.max(count, 1))) * px, tall * px)
 
 	for i = 1, count do
 		local item = items[i]
 		local button = buttons[i] or CreateButton(i)
-		button:SetSize(size * px, size * px)
+		button:SetSize(size * px, tall * px)
+		ns.CropWideIcon(button, size, tall)
 		button:ClearAllPoints()
-		button:SetPoint('TOPLEFT', holder, 'TOPLEFT', 0, -(i - 1) * step * px)
+		button:SetPoint('TOPLEFT', holder, 'TOPLEFT', (i - 1) * step * px, 0)
 		button:SetAttribute('item', item.link)
 		button.questID = item.questID
 		button.icon:SetTexture(item.texture)
@@ -188,7 +198,10 @@ local function Refresh()
 		buttons[i]:SetAttribute('item', nil)
 		buttons[i].questID = nil
 	end
-	holder:SetShown(count > 0)
+	if holder:IsShown() ~= (count > 0) then
+		holder:SetShown(count > 0)
+		T:MarkDirty() -- the tracker moves below the bar, or back up
+	end
 end
 
 -- Re-sort as you move, with the tracker.

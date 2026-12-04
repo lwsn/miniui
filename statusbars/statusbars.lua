@@ -11,7 +11,6 @@ local _, ns = ...
 -- past the fill.
 
 local HEIGHT = 16 -- UI units; matches the unit frame power bar
-local BOTTOM = 10 -- UI units from the bottom of the screen; same as the bags
 local TEXT_SIZE = 12 -- matches the power text
 
 local XP_COLOR = { 0.45, 0.28, 0.62 } -- muted purple
@@ -46,7 +45,7 @@ local function PlaceColumn()
 	column:ClearAllPoints()
 	-- BOTTOMLEFT rather than BOTTOM: an odd pixel width centred would land
 	-- on half pixels.
-	column:SetPoint('BOTTOMLEFT', UIParent, 'BOTTOM', -math.floor(width / 2) * px, math.floor(BOTTOM / px + 0.5) * px)
+	column:SetPoint('BOTTOMLEFT', UIParent, 'BOTTOM', -math.floor(width / 2) * px, ns.layout.EdgePixels(column) * px)
 end
 
 -- Bar construction -------------------------------------------------------------

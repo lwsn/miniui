@@ -13,10 +13,13 @@ local _, ns = ...
 -- here. Blizzard's ActionBarButtonTemplate is avoided on purpose: it registers
 -- buttons into Blizzard's shared event dispatch, and addon-created entries
 -- taint that dispatch for Blizzard's own buttons (secret value errors).
--- The standard keys for Blizzard's bars 1-3 are redirected here with
--- override bindings.
-
-local GAP = 1 -- physical pixels between stacked bars, and between bars and the centre column
+-- Keys stay on Blizzard's own commands (ACTIONBUTTON1-12 and
+-- MULTIACTIONBAR1/2BUTTON1-12), which press Blizzard's hidden buttons for the
+-- same action slots: only native bindings get press-and-hold casting (the
+-- ActionButtonUseKeyHeldSpell setting), and the game pages bar 1 the same way
+-- it's paged here (see PAGING), since Blizzard's bar controller is left
+-- alone. Our buttons mirror the keys' pressed look (ActionButtonDown/Up,
+-- MultiActionButtonDown/Up).
 local TOP = -154 -- UI units below the screen centre: top edge of bar 1 and unit frames
 local RANGE_INTERVAL = 0.2 -- seconds between range checks
 
@@ -28,8 +31,8 @@ local NUM = 12 -- buttons per bar
 -- bars' keybinds.
 local BARS = {
 	{ side = 'CENTER', columns = ns.layout.mainColumns, binding = 'ACTIONBUTTON', paging = true }, -- actions 1-12, paged
-	{ side = 'LEFT', columns = 12, binding = 'MULTIACTIONBAR1BUTTON', offset = 60, wide = true }, -- bar 2 (bottom left): 61-72
-	{ side = 'RIGHT', columns = 12, binding = 'MULTIACTIONBAR2BUTTON', offset = 48, wide = true }, -- bar 3 (bottom right): 49-60
+	{ side = 'LEFT', columns = 12, binding = 'MULTIACTIONBAR1BUTTON', offset = 60, wide = true, blizzard = 'MultiBarBottomLeft' }, -- bar 2 (bottom left): 61-72
+	{ side = 'RIGHT', columns = 12, binding = 'MULTIACTIONBAR2BUTTON', offset = 48, wide = true, blizzard = 'MultiBarBottomRight' }, -- bar 3 (bottom right): 49-60
 }
 
 -- Icon states, in priority order. Tints multiply the icon.
@@ -78,7 +81,7 @@ local function IsSecret(...)
 end
 
 -- Bar 1 is a secure state handler: it rewrites its buttons' actions on page
--- changes. It also owns the override bindings for every bar.
+-- changes.
 local bar = CreateFrame('Frame', 'miniuiActionBar', UIParent, 'SecureHandlerStateTemplate')
 ns.actionbar = bar
 -- Functions run after every layout, for frames that follow bar 1 without
@@ -95,7 +98,7 @@ bar.bar3 = BARS[3].frame -- minimap/minimap.lua sits right of it
 local buttons = {} -- every button, all bars
 
 -- Blizzard's bars. Their buttons stay alive (hidden) so nothing that pokes
--- them errors; the keys are taken over below.
+-- them errors, and because the keys press them (see the top).
 local hidden = CreateFrame('Frame')
 hidden:Hide()
 
@@ -319,8 +322,7 @@ local function Layout()
 	local px = ns.Pixels(bar, 1)
 	local size = ns.layout.ButtonPixels(bar)
 	local spacing = ns.layout.buttonSpacing
-	-- Wide buttons: a reputation bar's height, border included.
-	local short = ns.layout.MeterBarPixels(bar) + 2
+	local short = ns.layout.WideButtonPixels(bar)
 
 	local below = {} -- per side: the bar the next one stacks on
 	for _, def in ipairs(BARS) do
@@ -337,11 +339,11 @@ local function Layout()
 			-- would land on half pixels.
 			frame:SetPoint('TOPLEFT', UIParent, 'CENTER', -math.floor(width / 2) * px, math.floor(TOP / px + 0.5) * px)
 		elseif below[def.side] then
-			frame:SetPoint('BOTTOMLEFT', below[def.side], 'TOPLEFT', 0, GAP * px)
+			frame:SetPoint('BOTTOMLEFT', below[def.side], 'TOPLEFT', 0, ns.layout.gap * px)
 		elseif def.side == 'LEFT' then
-			frame:SetPoint('BOTTOMRIGHT', ns.statusbars, 'BOTTOMLEFT', -GAP * px, 0)
+			frame:SetPoint('BOTTOMRIGHT', ns.statusbars, 'BOTTOMLEFT', -ns.layout.gap * px, 0)
 		else
-			frame:SetPoint('BOTTOMLEFT', ns.statusbars, 'BOTTOMRIGHT', GAP * px, 0)
+			frame:SetPoint('BOTTOMLEFT', ns.statusbars, 'BOTTOMRIGHT', ns.layout.gap * px, 0)
 		end
 		below[def.side] = frame
 
@@ -362,15 +364,37 @@ local function Layout()
 	end
 end
 
--- Standard action bar keys click our buttons instead.
+-- Keys stay native (see the top); only the hotkey text follows them.
 local function Bind()
-	ClearOverrideBindings(bar)
 	for _, button in ipairs(buttons) do
-		for _, key in ipairs({ GetBindingKey(button.binding) }) do
-			SetOverrideBindingClick(bar, false, key, button:GetName(), 'LeftButton')
-		end
 		UpdateHotkey(button)
 	end
+end
+
+-- The keys press Blizzard's buttons; show it on ours.
+local BY_BLIZZARD = {} -- Blizzard bar name -> our buttons
+for _, def in ipairs(BARS) do
+	if def.blizzard then
+		BY_BLIZZARD[def.blizzard] = def.buttons
+	end
+end
+
+local function Press(button, state)
+	if button then
+		button:SetButtonState(state)
+	end
+end
+if ActionButtonDown and ActionButtonUp then
+	hooksecurefunc('ActionButtonDown', function(id) Press(BARS[1].buttons[id], 'PUSHED') end)
+	hooksecurefunc('ActionButtonUp', function(id) Press(BARS[1].buttons[id], 'NORMAL') end)
+end
+if MultiActionButtonDown and MultiActionButtonUp then
+	local function Find(barName, id)
+		local list = BY_BLIZZARD[barName]
+		return list and list[id]
+	end
+	hooksecurefunc('MultiActionButtonDown', function(barName, id) Press(Find(barName, id), 'PUSHED') end)
+	hooksecurefunc('MultiActionButtonUp', function(barName, id) Press(Find(barName, id), 'NORMAL') end)
 end
 
 local pending = {}

@@ -1,15 +1,16 @@
 local _, ns = ...
 
--- Bag buttons in one row at the bottom right of the screen, bottom-aligned
--- with the action bars. Our own buttons with the action button skin
+-- Bag buttons in one row on top of action bar 3, its bottom-right corner 1px
+-- above bar 3's top-right: the stance bar's mirror image
+-- (actionbars/stance.lua). Worked out in screen coordinates from bar 3's
+-- edges rather than anchored to it: bar 3 is protected. Our own buttons with the action button skin
 -- (actionbars/skin.lua), not Blizzard's restyled: their art kept coming back.
+-- Wide buttons, like action bars 2 and 3, with the free-slot count always
+-- shown.
 -- Blizzard's bag bar and the micro menu are hidden.
 --
 -- Left to right: keyring and reagent bag (where this client has them),
 -- bags 4-1, backpack. The backpack shows free slots in regular bags.
-
-local RIGHT = 10 -- UI units from the right edge of the screen
-local BOTTOM = 10 -- UI units from the bottom; same as the XP bar column
 
 local BACKPACK_ICON = 133633 -- INV_Misc_Bag_08
 local KEYRING_ICON = 134237 -- INV_Misc_Key_14
@@ -179,7 +180,7 @@ local function CreateButton(index, def)
 	button:SetScript('OnReceiveDrag', OnReceiveDrag)
 	button:SetScript('OnEnter', OnEnter)
 	button:SetScript('OnLeave', OnLeave)
-	ns.SkinButton(button)
+	ns.SkinButton(button, true, true)
 	return button
 end
 
@@ -188,20 +189,24 @@ end
 local function Place()
 	local px = ns.Pixels(holder, 1)
 	local size = ns.layout.ButtonPixels(holder)
+	local tall = ns.layout.WideButtonPixels(holder)
 	local step = size + ns.layout.buttonSpacing
 
-	holder:SetSize(ns.layout.GridPixels(holder, #buttons) * px, size * px)
-	holder:ClearAllPoints()
-	holder:SetPoint('BOTTOMRIGHT', UIParent, 'BOTTOMRIGHT',
-		-math.floor(RIGHT / px + 0.5) * px, math.floor(BOTTOM / px + 0.5) * px)
+	holder:SetSize(math.max(1, ns.layout.GridPixels(holder, #buttons)) * px, tall * px)
+	local bar3 = ns.actionbar.bar3
+	if bar3:GetRight() then
+		holder:ClearAllPoints()
+		holder:SetPoint('BOTTOMRIGHT', UIParent, 'BOTTOMLEFT', bar3:GetRight(), bar3:GetTop() + ns.layout.gap * px)
+	end
 
 	for i, button in ipairs(buttons) do
-		button:SetSize(size * px, size * px)
+		button:SetSize(size * px, tall * px)
+		ns.CropWideIcon(button, size, tall)
 		button:ClearAllPoints()
 		button:SetPoint('TOPLEFT', holder, 'TOPLEFT', (i - 1) * step * px, 0)
 	end
-	ns.minimap.Place() -- it may need to stand on the buttons
 end
+table.insert(ns.actionbar.onLayout, Place)
 
 local function HideBlizzard()
 	for _, name in ipairs(HIDE) do

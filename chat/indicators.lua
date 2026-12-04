@@ -3,18 +3,15 @@ local _, ns = ...
 -- Chat indicators: a glow on each side of the centre cluster that flashes in
 -- a chat type's colour when a message of that type comes in, then fades.
 --
--- Left: the gap between the stance bar and the chat (or action bar 2, when
--- the chat stands on the stance bar), half as tall as the stance bar. Right: its
--- mirror, between the damage meter (or action bar 3, when the minimap stands
--- on the bags) and the bag buttons. Worked out in screen coordinates, like
--- the chat: the bars are protected.
+-- Left: the rest of the row on top of action bar 2, right of the stance bar
+-- (all of it with no forms), half as tall as the stance bar. Right: its
+-- mirror on bar 3, left of the bag buttons. Worked out in screen
+-- coordinates, like the chat: the bars are protected.
 --
 -- Each glow is a vertical gradient, opaque at the bottom. Every chat type has
 -- its own layer and its own peak: each message flashes at the peak and then
 -- lowers it, so a busy channel settles down to a faint flicker. The peak
 -- recovers slowly while the type is quiet. Your own messages don't flash.
-
-local GAP = 1 -- physical pixels from the neighbouring frames
 local FADE = 3 -- seconds from the flash to nothing, quick at first
 local DECAY = 0.75 -- each message multiplies its type's peak by this
 local MAX_ALPHA = 0.15 -- a peak of 1 draws at this opacity
@@ -93,20 +90,18 @@ local function Set(frame, left, right, bottom, top)
 end
 
 local function Place()
-	local stance, chat, bar2 = ns.stancebar, ns.chat, ns.actionbar.bar2
-	local bags, minimap, meter, bar3 = ns.bags, ns.minimap, ns.meter, ns.actionbar.bar3
+	local stance, bar2 = ns.stancebar, ns.actionbar.bar2
+	local bags, bar3 = ns.bags, ns.actionbar.bar3
 	local px = ns.Pixels(UIParent, 1)
-	local gap = GAP * px
+	local gap = ns.layout.gap * px
 
-	if stance and stance:GetRight() and chat and chat:GetLeft() and bar2 and bar2:GetLeft() then
-		-- The chat stands on the stance bar on small screens.
-		local edge = chat:GetBottom() < stance:GetTop() and chat:GetLeft() or bar2:GetLeft()
-		Set(sides[1], stance:GetRight() + gap, edge - gap, stance:GetBottom(), stance:GetTop())
+	if stance and stance:GetRight() and bar2 and bar2:GetLeft() then
+		local left = stance.count > 0 and stance:GetRight() + gap or bar2:GetLeft()
+		Set(sides[1], left, bar2:GetRight(), stance:GetBottom(), stance:GetTop())
 	end
 
-	if bags and bags:GetLeft() and minimap and minimap:GetBottom() and meter and meter:GetRight() and bar3 and bar3:GetRight() then
-		local edge = minimap:GetBottom() < bags:GetTop() and meter:GetRight() or bar3:GetRight()
-		Set(sides[2], edge + gap, bags:GetLeft() - gap, bags:GetBottom(), bags:GetTop())
+	if bags and bags:GetLeft() and bar3 and bar3:GetLeft() then
+		Set(sides[2], bar3:GetLeft(), bags:GetLeft() - gap, bags:GetBottom(), bags:GetTop())
 	end
 end
 
@@ -168,7 +163,7 @@ driver:SetScript('OnEvent', function(_, event, ...)
 	if event == 'PLAYER_LOGIN' then
 		table.insert(ns.actionbar.onLayout, RequestPlace)
 		table.insert(ns.stancebar.onLayout, RequestPlace)
-		for _, frame in ipairs({ ns.chat, ns.minimap, ns.meter, ns.bags }) do
+		for _, frame in ipairs({ ns.stancebar, ns.bags }) do
 			hooksecurefunc(frame, 'SetPoint', RequestPlace)
 			hooksecurefunc(frame, 'SetSize', RequestPlace)
 		end

@@ -15,8 +15,6 @@ local _, ns = ...
 -- Not protected and not anchored to bar 1 (that would stop it being shown or
 -- moved in combat); it follows bar 1 through ns.actionbar.onLayout. The pet
 -- bar and leave-vehicle button sit below it (actionbars/petbar.lua).
-
-local GAP = 1 -- physical pixels below bar 1
 local MAX = 300 -- seconds at the right end
 local MIN_COOLDOWN = 2 -- seconds: spells with a shorter base cooldown aren't tracked
 local TRINKET_SLOTS = { INVSLOT_TRINKET1 or 13, INVSLOT_TRINKET2 or 14 }
@@ -179,7 +177,7 @@ local function Place()
 	local px = ns.Pixels(bar, 1)
 	local cx, cy = UIParent:GetCenter()
 	local x = math.floor((bar1:GetLeft() - cx) / px + 0.5)
-	local y = math.floor((bar1:GetBottom() - cy) / px + 0.5) - GAP
+	local y = math.floor((bar1:GetBottom() - cy) / px + 0.5) - ns.layout.gap
 	local width = math.floor(bar1:GetWidth() / px + 0.5)
 	size = ns.layout.CooldownPixels(bar)
 

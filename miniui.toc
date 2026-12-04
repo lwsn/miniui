@@ -47,6 +47,7 @@ utility\windows.lua
 utility\waypoint.lua
 utility\fader.lua
 utility\gear.lua
+utility\companions.lua
 
 dev\fontsampler.lua
 dev\testframes.lua

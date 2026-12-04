@@ -7,7 +7,8 @@ local _, ns = ...
 -- its state; it then breaks on the secret values it handles in combat.
 --
 -- Placement: 1px right of the minimap, bottom-aligned, as tall as it and as
--- wide as the chat minus the minimap, so the two mirror the chat. The title
+-- wide as the minimap's cluster minus the minimap (the chat's width,
+-- ns.layout.SideWidth), so the two mirror the chat. The title
 -- row sits above it, left-aligned, like the chat's tabs and the zone name
 -- above the minimap (minimap/info.lua). Collapsed, only the title row shows,
 -- at the bottom.
@@ -34,8 +35,6 @@ local _, ns = ...
 -- needs its GUID, which addon code can't pass while it's secret: in combat
 -- only your own bar (UnitGUID) and creatures (sourceCreatureID) open. Once
 -- open, the stored plain GUID keeps working through combat.
-
-local GAP = 1 -- physical pixels from the minimap
 local ROW_HEIGHT = 20 -- UI units: the title row, like the chat's tab row
 local BAR_LINE = 1 -- physical pixels of black under each bar and right of its icon
 local TEXT_SIZE = 12
@@ -622,12 +621,12 @@ local function PlaceTitle()
 	body:SetShown(not state.collapsed)
 end
 
--- Anchored to the minimap holder; the width follows the chat.
+-- Anchored to the minimap holder; the width fills its cluster.
 local function Place()
-	local chat, minimap = ns.chat, ns.minimap
-	if not (chat and minimap and chat:GetWidth() > 0 and minimap:GetWidth() > 0) then return end
-	local gap = ns.Pixels(minimap, GAP)
-	local width = chat:GetWidth() - minimap:GetWidth() - gap
+	local minimap = ns.minimap
+	if not (minimap and minimap.clusterWidth and minimap:GetWidth() > 0) then return end
+	local gap = ns.Pixels(minimap, ns.layout.gap)
+	local width = minimap.clusterWidth - minimap:GetWidth() - gap
 	if width < 1 then return end
 	holder:ClearAllPoints()
 	holder:SetPoint('TOPLEFT', minimap, 'TOPRIGHT', gap, 0)
@@ -882,6 +881,5 @@ holder:SetScript('OnEvent', function(_, event)
 	end
 end)
 
--- The chat and minimap set their sizes whenever they're placed.
-hooksecurefunc(ns.chat, 'SetSize', Place)
+-- The minimap sets its size (and its cluster's width) whenever it's placed.
 hooksecurefunc(ns.minimap, 'SetSize', Place)

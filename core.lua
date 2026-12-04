@@ -22,6 +22,12 @@ ns.layout = {
 	-- Physical pixels between action buttons: -1 makes neighbours share
 	-- their 1px border.
 	buttonSpacing = -1,
+	-- Physical pixels between separate groups: stacked bars, the chat and
+	-- minimap beside bars 2 and 3, the stance and bag bars on top of them.
+	gap = 1,
+	-- UI units kept free at the screen's edges (EdgePixels): the bottom row,
+	-- the chat and minimap clusters on narrow screens, the tracker's corner.
+	edge = 10,
 	-- Action bar 1's columns. Its width is shared by the unit frames, the
 	-- minimap and the pet bar.
 	mainColumns = 6,
@@ -38,6 +44,30 @@ ns.layout = {
 -- border on each side.
 function ns.layout.ButtonPixels(frame)
 	return math.max(1, math.floor(ns.layout.healthHeight / ns.Pixels(frame, 1) + 0.5)) + 2
+end
+
+-- The screen-edge margin in whole pixels.
+function ns.layout.EdgePixels(frame)
+	return math.floor(ns.layout.edge / ns.Pixels(frame, 1) + 0.5)
+end
+
+-- The chat (left of bar 2) and the minimap cluster (minimap and damage meter,
+-- right of bar 3) share one width, in UI units: sideWidth, or less where
+-- either side would come within the edge margin of the screen. Both sides
+-- use the narrower side's room, so they always match. Nil until bars 2 and 3
+-- are placed.
+ns.layout.sideWidth = 436
+
+function ns.layout.SideWidth(frame)
+	local bars = ns.actionbar
+	local bar2, bar3 = bars and bars.bar2, bars and bars.bar3
+	if not (bar2 and bar2:GetLeft() and bar3 and bar3:GetRight()) then
+		return nil
+	end
+	local px = ns.Pixels(frame, 1)
+	local margin = (ns.layout.gap + ns.layout.EdgePixels(frame)) * px
+	local room = math.min(bar2:GetLeft(), UIParent:GetRight() - bar3:GetRight()) - margin
+	return math.min(math.floor(ns.layout.sideWidth / px) * px, room)
 end
 
 -- Length in pixels of a run of `count` action buttons.
@@ -72,6 +102,13 @@ end
 -- The window's (and minimap's and chat's) height in pixels, border included.
 function ns.layout.MeterPixels(frame)
 	return ns.layout.meterRows * (ns.layout.MeterBarPixels(frame) + 1) + 1
+end
+
+-- Wide buttons' height in pixels (action bars 2 and 3, the stance, bag and
+-- quest item bars): a meter bar's height plus a 1px border on each side, as
+-- wide as ButtonPixels.
+function ns.layout.WideButtonPixels(frame)
+	return ns.layout.MeterBarPixels(frame) + 2
 end
 
 -- Player and target frame width in pixels: action bar 1's width, or wider if

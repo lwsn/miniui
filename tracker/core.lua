@@ -20,13 +20,11 @@ local addonName, ns = ...
 --
 -- Blizzard's tracker stays loaded but parented to a hidden frame: its
 -- modules keep running, and its quest module is what adds auto quest
--- pop-ups, which we read back. Quest items are on their own bar
--- (tracker/itembar.lua), since secure buttons can't follow blocks that move
--- in combat.
+-- pop-ups, which we read back. Quest items are on their own bar above the
+-- tracker (tracker/itembar.lua), since secure buttons can't follow blocks
+-- that move in combat.
 
 local WIDTH = 260 -- UI units
-local LEFT = 10 -- from the left edge, as the bags are from the right
-local TOP = 10 -- from the top edge
 local BOTTOM_GAP = 10 -- kept free above the chat's edit box
 local HEADER_HEIGHT = 18 -- tracker and module header rows
 local TOP_PADDING = 8 -- tracker header to the first module
@@ -75,8 +73,6 @@ local SELECTED_EDGE = { 1, 0.82, 0 }
 
 local T = {
 	WIDTH = WIDTH,
-	LEFT = LEFT,
-	TOP = TOP,
 	COLORS = COLORS,
 	DASH_SHOW = 1,
 	DASH_HIDE = 2, -- keeps the dash's room
@@ -813,13 +809,20 @@ header:SetScript('OnClick', function()
 	T:MarkDirty()
 end)
 
--- Top left, as far from the corner as the bags are from theirs.
+-- Top left, ns.layout.edge from both edges; below the
+-- quest item bar while it shows (tracker/itembar.lua).
 local function Place()
 	local px = Px()
-	local top = math.floor(TOP / px + 0.5) * px
+	local edge = ns.layout.EdgePixels(frame) * px
+	local top = edge
+	local items = T.itemBar
+	if items and items:IsShown() and items:GetBottom() then
+		top = math.floor((UIParent:GetTop() - items:GetBottom()) / px + 0.5) * px
+			+ math.floor(items.gap / px + 0.5) * px
+	end
 	frame:SetSize(Snap(WIDTH), frame:GetHeight() > 0 and frame:GetHeight() or Snap(HEADER_HEIGHT))
 	frame:ClearAllPoints()
-	frame:SetPoint('TOPLEFT', UIParent, 'TOPLEFT', math.floor(LEFT / px + 0.5) * px, -top)
+	frame:SetPoint('TOPLEFT', UIParent, 'TOPLEFT', edge, -top)
 	header:SetHeight(Snap(HEADER_HEIGHT))
 	for _, module in ipairs(T.modules) do
 		module:SetWidth(Snap(WIDTH))

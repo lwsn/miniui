@@ -14,7 +14,8 @@ local _, ns = ...
 -- toward the right edge; the cooldown's countdown centred, formatted like
 -- aura timers; count on the left, hotkey on the right, shown on the
 -- whole bar (in place of the countdowns) while one of its buttons is
--- hovered; no macro name. The
+-- hovered (or always, with `showText`: bags, which have no cooldowns or
+-- keys); no macro name. The
 -- icon's crop depends on the button's shape, so ns.CropWideIcon is called
 -- after sizing.
 
@@ -59,7 +60,7 @@ local function SetGroupHovered(group, hovered)
 	end
 end
 
-function ns.SkinButton(button, wide)
+function ns.SkinButton(button, wide, showText)
 	local px = ns.Pixels(button, 1)
 
 	local plate = button:CreateTexture(nil, 'BACKGROUND', nil, -8)
@@ -152,6 +153,9 @@ function ns.SkinButton(button, wide)
 
 		-- The countdown draws over the hotkey and count.
 		cooldown:SetFrameLevel(overlay:GetFrameLevel() + 1)
+		if showText then
+			return
+		end
 
 		-- Hotkeys and counts only while the mouse is over the bar: hovering
 		-- any button shows them on all its siblings, and hides the

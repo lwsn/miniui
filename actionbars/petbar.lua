@@ -12,7 +12,6 @@ local _, ns = ...
 -- (BONUSACTIONBUTTON1-10) click these.
 
 local NUM = NUM_PET_ACTION_SLOTS or 10
-local GAP = 1 -- physical pixels below bar 1
 local AUTOCAST = { 0.85, 0.7, 0.25 } -- border colour while autocast is on
 
 local EXIT_ICON = [[Interface\Vehicles\UI-Vehicles-Button-Exit-Up]]
@@ -128,7 +127,7 @@ local function Layout()
 	local px = ns.Pixels(petbar, 1)
 	-- Clear of the cooldown timeline, which isn't protected, so it's skipped
 	-- by offset rather than anchored to.
-	local top = -(GAP + ns.layout.CooldownPixels(petbar) + GAP) * px
+	local top = -(ns.layout.gap + ns.layout.CooldownPixels(petbar) + ns.layout.gap) * px
 	local width = math.floor(bar1:GetWidth() / px + 0.5)
 	local spacing = ns.layout.buttonSpacing
 

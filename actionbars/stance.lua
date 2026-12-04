@@ -1,16 +1,16 @@
 local _, ns = ...
 
--- Stance / form bar: one button per form, in a row at the bottom left of the
--- screen, mirroring the bags at the bottom right. Action button skin and
--- size. Bare secure buttons that cast the form's spell (Blizzard's stance
+-- Stance / form bar: one button per form, in a row on top of action bar 2,
+-- its bottom-left corner 1px above bar 2's top-left, mirroring the bags on
+-- bar 3. Worked out in screen coordinates from bar 2's edges rather than
+-- anchored to it: bar 2 is protected. Wide buttons, like action
+-- bars 2 and 3 (ns.SkinButton's wide mode): their size, and the cooldown as a
+-- time-left bar. Bare secure buttons that cast the form's spell (Blizzard's stance
 -- template would taint its shared updates, like the action bar one did).
 -- Keys bound to Blizzard's stance buttons (SHAPESHIFTBUTTON1-10) click these.
 --
 -- Which forms exist only changes out of combat in practice; if it does change
 -- in combat, the buttons catch up when combat ends.
-
-local LEFT = 10 -- UI units from the left edge, like the bags from the right
-local BOTTOM = 10 -- UI units from the bottom
 local MAX = 10
 
 local UNUSABLE = { 0.45, 0.45, 0.45 } -- as on the action bars, with desaturation
@@ -43,14 +43,15 @@ local function UpdateButton(button)
 	else
 		button.icon:SetVertexColor(unpack(UNUSABLE))
 	end
+	-- A duration object carries hidden values straight to the widgets.
 	local start, duration, enabled = GetShapeshiftFormCooldown(button.index)
-	if issecretvalue and (issecretvalue(start) or issecretvalue(duration) or issecretvalue(enabled)) then
-		button.cooldown:SetCooldown(start, duration) -- hidden values go straight to the widget
-	elseif enabled and enabled ~= 0 and start and duration then
-		button.cooldown:SetCooldown(start, duration)
-	else
-		button.cooldown:Clear()
+	if not (issecretvalue and issecretvalue(enabled)) and (not enabled or enabled == 0) then
+		start, duration = 0, 0
 	end
+	button.duration = button.duration or C_DurationUtil.CreateDuration()
+	button.duration:SetTimeFromStart(start or 0, duration or 0)
+	button.cooldown:SetCooldownFromDurationObject(button.duration)
+	ns.SetButtonTimer(button, button.duration)
 end
 
 local function UpdateAll()
@@ -80,7 +81,7 @@ for i = 1, MAX do
 	button:SetScript('OnLeave', OnLeave)
 	-- The secure click casts; the checked state is ours to set.
 	button:HookScript('PostClick', UpdateButton)
-	ns.SkinButton(button)
+	ns.SkinButton(button, true)
 	button:Hide()
 	buttons[i] = button
 end
@@ -92,18 +93,22 @@ local function Setup()
 
 	local px = ns.Pixels(holder, 1)
 	local size = ns.layout.ButtonPixels(holder)
+	local tall = ns.layout.WideButtonPixels(holder)
 	local step = size + ns.layout.buttonSpacing
 
-	holder:SetSize(math.max(1, ns.layout.GridPixels(holder, math.max(1, count))) * px, size * px)
-	holder:ClearAllPoints()
-	holder:SetPoint('BOTTOMLEFT', UIParent, 'BOTTOMLEFT',
-		math.floor(LEFT / px + 0.5) * px, math.floor(BOTTOM / px + 0.5) * px)
+	holder:SetSize(math.max(1, ns.layout.GridPixels(holder, math.max(1, count))) * px, tall * px)
+	local bar2 = ns.actionbar.bar2
+	if bar2:GetLeft() then
+		holder:ClearAllPoints()
+		holder:SetPoint('BOTTOMLEFT', UIParent, 'BOTTOMLEFT', bar2:GetLeft(), bar2:GetTop() + ns.layout.gap * px)
+	end
 
 	for i, button in ipairs(buttons) do
 		if i <= count then
 			local _, _, _, spellID = GetShapeshiftFormInfo(i)
 			button:SetAttribute('spell', spellID)
-			button:SetSize(size * px, size * px)
+			button:SetSize(size * px, tall * px)
+			ns.CropWideIcon(button, size, tall)
 			button:ClearAllPoints()
 			button:SetPoint('TOPLEFT', holder, 'TOPLEFT', (i - 1) * step * px, 0)
 			button:Show()
@@ -141,6 +146,9 @@ local function RequestSetup()
 end
 
 -- Events ---------------------------------------------------------------------------
+
+-- Bar 2 moves with the action bar layout.
+table.insert(ns.actionbar.onLayout, RequestSetup)
 
 local EVENTS = {
 	UPDATE_SHAPESHIFT_FORMS = RequestSetup,
