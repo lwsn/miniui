@@ -41,11 +41,11 @@ contents are the same.
 
 ## 3. Check
 
-- `ls` in AddOns shows `.git`, `.gitignore`, `README.md`, `ADDONS.md`,
-  `SWITCHOVER.md`, `miniui/`, `PawnSets/` and `.tools/` next to the
-  third-party addons. `.tools/update-addons.sh` moved here from
-  `miniui/tools/`. `git status` doesn't list
-  the third-party addons.
+- `ls -a` in AddOns shows the repo's own files next to the third-party
+  addons: `miniui/` and `PawnSets/`, `.git`, `.github/`, `.tools/`,
+  `.gitignore`, `README.md`, `ADDONS.md`, `CLAUDE.md`, `LICENSE` and
+  `SWITCHOVER.md`. `git status` doesn't list the third-party addons.
+- `update-addons.sh` moved from `miniui/tools/` to `.tools/`.
 - **Restart the client** (not just `/rl`) so the new `PawnSets` folder shows up
   in the addon list. It needs Pawn installed and enabled.
 - With PawnSets enabled, miniui's own copy of the Pawn gear feature turns
