@@ -42,8 +42,8 @@ contents are the same.
 ## 3. Check
 
 - `ls` in AddOns shows `.git`, `.gitignore`, `README.md`, `ADDONS.md`,
-  `SWITCHOVER.md`, `miniui/`, `PawnSets/` and `tools/` next to the
-  third-party addons. `tools/update-addons.sh` moved here from
+  `SWITCHOVER.md`, `miniui/`, `PawnSets/` and `.tools/` next to the
+  third-party addons. `.tools/update-addons.sh` moved here from
   `miniui/tools/`. `git status` doesn't list
   the third-party addons.
 - **Restart the client** (not just `/rl`) so the new `PawnSets` folder shows up

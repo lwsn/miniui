@@ -19,22 +19,28 @@ zips: download one from [Releases](../../releases) and unzip it into
 
 ## Releasing an addon
 
-Push a tag named after the folder, with the same capitalisation:
+Releases follow the `## Version:` line in each addon's `.toc`. **Bump it
+whenever you change an addon** (not miniui), in the same push as the
+change or after it:
 
-```sh
-git tag PawnSets-v1.0.0 && git push origin PawnSets-v1.0.0
-```
+- patch (`1.0.0` → `1.0.1`): fixes
+- minor (`1.0.1` → `1.1.0`): new features
+- major (`1.1.0` → `2.0.0`): changes that break how it's used
 
-`.github/workflows/release.yml` zips that folder with
-`tools/package-addon.sh`, puts the version in its `.toc`
-(`@project-version@`), and attaches the zip to a GitHub Release. The release
-notes list the folder's commits since its last release. To make a zip
-locally: `tools/package-addon.sh PawnSets 1.0.0`, which writes it to `build/`.
+On a push to `main` that touches a `.toc`, `.github/workflows/release.yml`
+releases every addon whose version has no `<Addon>-v<version>` tag yet. It
+zips the folder with `.tools/package-addon.sh`, tags the commit and attaches
+the zip to a GitHub Release. The release notes list the folder's commits
+since its last release. Pushes without a version bump release nothing, so
+several changes can wait for one bump.
+
+To make a zip locally: `.tools/package-addon.sh PawnSets` writes
+`build/PawnSets-<version>.zip`.
 
 ## Also here
 
 - [ADDONS.md](ADDONS.md): the third-party addons used alongside these.
-- `tools/update-addons.sh`: updates the ones that publish GitHub releases
+- `.tools/update-addons.sh`: updates the ones that publish GitHub releases
   (`-n` only reports).
 - [SWITCHOVER.md](SWITCHOVER.md): moving an old checkout (root in
   `miniui/`) to this layout.

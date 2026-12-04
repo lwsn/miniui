@@ -3,9 +3,9 @@
 # releases (see ADDONS.md). The Wago-only ones are left to the Wago App,
 # WowUp or a manual download.
 #
-#   tools/update-addons.sh       update anything out of date (and install
+#   .tools/update-addons.sh       update anything out of date (and install
 #                                missing ones)
-#   tools/update-addons.sh -n    only report what's out of date
+#   .tools/update-addons.sh -n    only report what's out of date
 #
 # Needs gh (logged in) and unzip. Replaced folders are moved to a backup
 # folder under $TMPDIR, printed at the end; nothing is deleted. Reload

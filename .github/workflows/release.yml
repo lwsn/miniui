@@ -1,17 +1,23 @@
-# Releases one addon folder per tag: pushing PawnSets-v1.0.0 zips PawnSets/
-# as PawnSets-1.0.0.zip and attaches it to a GitHub Release. miniui isn't
-# released (tools/package-addon.sh refuses it); it's meant to be cloned.
-#
-#   git tag PawnSets-v1.0.0 && git push origin PawnSets-v1.0.0
+# Releases an addon when its .toc version changes. On every push to main that
+# touches a .toc, each addon (except miniui, which is clone-only) whose
+# "## Version:" has no <Addon>-v<version> tag yet is zipped with
+# .tools/package-addon.sh, tagged at this commit and released. Bump the
+# version in the .toc to release; other changes don't trigger anything.
 
-name: Release addon
+name: Release addons
 
 on:
   push:
-    tags: ['*-v*']
+    branches: [main]
+    paths: ['*/*.toc']
+  workflow_dispatch: # rerun by hand, e.g. after a failed release
 
 permissions:
   contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   release:
@@ -19,34 +25,42 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          fetch-depth: 0 # tags and history, for the release notes
+          fetch-depth: 0 # all tags and history, for the release notes
 
-      - name: Package
+      - name: Release new versions
         env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          addon="${TAG%-v*}"
-          version="${TAG##*-v}"
-          tools/package-addon.sh "$addon" "$version" build
-          {
-            echo "ADDON=$addon"
-            echo "VERSION=$version"
-          } >> "$GITHUB_ENV"
-
-      - name: Release
-        env:
-          TAG: ${{ github.ref_name }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Notes: this addon's commits since its previous release.
-          prev="$(git describe --tags --abbrev=0 --match "$ADDON-v*" "$TAG^" 2>/dev/null || true)"
-          range="${prev:+$prev..}$TAG"
-          {
-            echo "Unzip into \`Interface/AddOns\`."
-            echo
-            echo "## Changes"
-            echo
-            git log --format='- %s' "$range" -- "$ADDON"
-          } > notes.md
-          gh release create "$TAG" "build/$ADDON-$VERSION.zip" \
-            --title "$ADDON $VERSION" --notes-file notes.md
+          set -euo pipefail
+          released=0
+          for toc in */*.toc; do
+            addon="${toc%%/*}"
+            [ "$(basename "$toc" .toc)" = "$addon" ] || continue
+            [ "$addon" != miniui ] || continue
+            version="$(.tools/toc-version.sh "$toc")"
+            tag="$addon-v$version"
+            if [ -z "$version" ] || [ "$version" = "@project-version@" ]; then
+              echo "$addon: no version in $toc, skipped"
+              continue
+            fi
+            if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+              echo "$addon: $version already released"
+              continue
+            fi
+
+            zip="$(.tools/package-addon.sh "$addon" build)"
+            # Notes: this addon's commits since its previous release.
+            prev="$(git describe --tags --abbrev=0 --match "$addon-v*" HEAD 2>/dev/null || true)"
+            {
+              echo "Unzip into \`Interface/AddOns\`."
+              echo
+              echo "## Changes"
+              echo
+              git log --format='- %s' "${prev:+$prev..}HEAD" -- "$addon"
+            } > notes.md
+            gh release create "$tag" "$zip" --target "$GITHUB_SHA" \
+              --title "$addon $version" --notes-file notes.md
+            echo "$addon: released $version"
+            released=$((released + 1))
+          done
+          echo "Released $released addon(s)."

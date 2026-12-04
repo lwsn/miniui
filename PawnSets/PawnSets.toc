@@ -1,7 +1,7 @@
 ## Interface: 120105, 120107, 16001
 ## Title: PawnSets
 ## Notes: Best owned gear by a Pawn scale, saved as an equipment set.
-## Version: @project-version@
+## Version: 1.0.0
 ## AllowLoadGameType: standard, camelot
 ## Dependencies: Pawn
 ## Category: Equipment
