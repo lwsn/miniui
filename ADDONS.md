@@ -1,6 +1,6 @@
 # Companion addons
 
-Addons used alongside miniui. miniui stays light, so anything that needs a
+Third-party addons used alongside my own (miniui, PawnSets). miniui stays light, so anything that needs a
 large database, scanning or syncing is left to one of these. Unchecked
 entries are needs with no addon picked yet.
 
@@ -18,10 +18,11 @@ Each addon links its CurseForge page, then other sources: GitHub releases
       ([GitHub](https://github.com/funkydude/BugSack/releases))
 - [x] Item upgrade value in tooltips → [Pawn](https://www.curseforge.com/wow/addons/pawn/files/all?page=1&pageSize=20&gameVersionTypeId=88568&showAlphaFiles=hide) · [Wago](https://addons.wago.io/addons/pawn) (its scales also fill equipment
       sets with the best owned gear: a scale dropdown in the New Set dialog
-      and refresh buttons on scale-named sets, `utility/gear.lua`)
+      and refresh buttons on scale-named sets, in `PawnSets/`; miniui's copy,
+      `miniui/utility/gear.lua`, stands down when PawnSets is loaded)
 - [x] Auction house scan and prices → Auctionator ([Wago](https://addons.wago.io/addons/auctionator))
 - [x] Remaining DoT damage estimate → DoesItDie ([GitHub](https://github.com/swirllyman/DoesItDie/releases);
-      drawn on miniui's target frame and nameplates through its API, `unitframes/dotprediction.lua`;
+      drawn on miniui's target frame and nameplates through its API, `miniui/unitframes/dotprediction.lua`;
       turn its own display off in `/did`)
 
 ## Reference only
@@ -33,10 +34,10 @@ Installed but disabled: features miniui took over, kept to compare against.
 - MoveAny: movable Blizzard windows
 - TipTac, PrettyTooltip, Leatrix Plus: unit tooltip rewrites
 - Plater: nameplates
-- AuraTimers: aura containers (`auras/procs.lua`)
+- AuraTimers: aura containers (`miniui/auras/procs.lua`)
 - Prat: chat formatting
 - EUI Damage Meters, Details, DamageReskins: damage meters
-  (`meters/damagemeter.lua` draws its own over `C_DamageMeter`, like EUI)
+  (`miniui/meters/damagemeter.lua` draws its own over `C_DamageMeter`, like EUI)
 
 Not needed: the standalone oUF (miniui embeds its own), AtlasBIStooltips
 (Pawn covers upgrades).

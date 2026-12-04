@@ -1,6 +1,6 @@
 local _, ns = ...
 
--- Companion addons (ADDONS.md, "In use"): on login, one chat line naming any
+-- Companion addons (../ADDONS.md, "In use"): on login, one chat line naming any
 -- that aren't installed, and one naming any that are disabled. Silent when
 -- all are there, and on reloads.
 

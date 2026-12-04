@@ -1,6 +1,6 @@
 #!/bin/bash
 # Updates the companion addons that publish a Forever build on GitHub
-# releases (see ADDONS.md). The Wago-only ones are left to the Wago App,
+# releases (see ../ADDONS.md). The Wago-only ones are left to the Wago App,
 # WowUp or a manual download.
 #
 #   tools/update-addons.sh       update anything out of date (and install
