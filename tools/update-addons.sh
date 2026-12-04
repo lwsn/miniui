@@ -1,6 +1,6 @@
 #!/bin/bash
 # Updates the companion addons that publish a Forever build on GitHub
-# releases (see ../ADDONS.md). The Wago-only ones are left to the Wago App,
+# releases (see ADDONS.md). The Wago-only ones are left to the Wago App,
 # WowUp or a manual download.
 #
 #   tools/update-addons.sh       update anything out of date (and install
@@ -16,7 +16,7 @@ set -euo pipefail
 DRY=0
 [ "${1:-}" = "-n" ] && DRY=1
 
-ADDONS_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
+ADDONS_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 
 # name|repo|release asset glob|folders to install|tocs whose versions make up
 # the latest version|where that version is: the release's tag (default), or
