@@ -38,7 +38,8 @@ oUF:Factory(function(self)
 	party:SetVisibility('custom [group:party,nogroup:raid] show; hide')
 	-- The player frame's left edge: bar 1's left, minus the 1px gap and the
 	-- player frame's width.
-	party:SetPoint('TOPLEFT', bar, 'BOTTOMLEFT', -(1 + ns.layout.UnitFramePixels(UIParent)) * px, -px)
+	local columnX = -(1 + ns.layout.UnitFramePixels(UIParent)) * px
+	party:SetPoint('TOPLEFT', bar, 'BOTTOMLEFT', columnX, -px)
 
 	-- Party pets: left of their owner's frame, top edges level, 1px apart,
 	-- like the pet beside the player. The header lists members in party
@@ -52,7 +53,9 @@ oUF:Factory(function(self)
 
 	-- Raid: headers per raid size, the game showing the ones that fit (also
 	-- in combat); see RaidSize in style.lua. All start where the party
-	-- column does, 1px apart. Up to 10, one column sorted by group. Above
+	-- column does, 1px apart. Anchored to the bar, not the party header: a
+	-- header that has never shown (logging in while in a raid) has no size,
+	-- so frames anchored to it have no position. Up to 10, one column sorted by group. Above
 	-- that, a header per group in two columns: odd groups left, even right,
 	-- each group in its own five slots.
 	local function Raid(name, kind, visibility, x, y, group)
@@ -67,7 +70,7 @@ oUF:Factory(function(self)
 			'oUF-initialConfigFunction', ('self:SetWidth(%.6f) self:SetHeight(%.6f)'):format(w, h)
 		)
 		raid:SetVisibility('custom ' .. visibility)
-		raid:SetPoint('TOPLEFT', party, 'TOPLEFT', x * (w + px), -y * (h + px))
+		raid:SetPoint('TOPLEFT', bar, 'BOTTOMLEFT', columnX + x * (w + px), -px - y * (h + px))
 	end
 	Raid('miniuiRaidSmall', 'small', '[@raid11,exists] hide; [group:raid] show; hide', 0, 0)
 	local sizes = {
