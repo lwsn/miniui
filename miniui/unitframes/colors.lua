@@ -84,6 +84,13 @@ end
 colors.hostile = Flat(0.41, 0.15, 0.13) -- dark, greyed red
 colors.neutral = Flat(0.55, 0.47, 0.12) -- dark yellow
 
+-- Party and raid role corners (style.lua), keyed by UnitGroupRolesAssigned.
+colors.role = {
+	TANK = CreateColor(0.14, 0.38, 0.80), -- blue, bluer than mana
+	HEALER = CreateColor(0.42, 0.66, 0.10), -- yellow-green, brighter than full health
+	DAMAGER = CreateColor(0.72, 0.18, 0.14), -- red
+}
+
 -- Power bar colours, replacing oUF's defaults in place so both the token
 -- (colors.power.MANA) and power type index (colors.power[0]) aliases change.
 -- An { r, g, b } replaces the colour; a number scales the client's default.

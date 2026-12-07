@@ -423,6 +423,65 @@ local function LayoutSmall(self, partyPet)
 	self.Health = Health
 end
 
+-- Party and raid roles: a folded-up corner, a right triangle in the frame's
+-- bottom-left corner, its legs as long as the party power bar is tall. The
+-- frame's border edges its outer sides; a black copy 1px larger edges the
+-- fold with one diagonal row of pixels, both ends included. Tank, healer
+-- and damage each have a colour; no role shows nothing. Same place and
+-- size on every party and raid frame: it covers the power bar's start, or
+-- the health bar's in large raids, which have no power bar. Target of target (mirrored) has it in the
+-- bottom-right corner, over its health bar.
+-- oUF's GroupRoleIndicator with our own update: oUF brings the events and
+-- refreshes when the header hands the frame a new unit.
+local function UpdateRole(self)
+	local corner = self.GroupRoleIndicator
+	local role = self.__unit and UnitGroupRolesAssigned(self.__unit)
+	local color = ns.IsKnown(role) and ns.colors.role[role]
+	if color then
+		corner.fill:SetVertexColor(color:GetRGB())
+		corner:Show()
+	else
+		corner:Hide()
+	end
+end
+
+-- A right triangle with its right angle in the frame's bottom-left corner
+-- (bottom-right when mirrored): a square with the opposite top vertex moved
+-- down onto the bottom one. `side` is in whole pixels.
+local function Triangle(self, corner, sublevel, side)
+	local tri = corner:CreateTexture(nil, 'ARTWORK', nil, sublevel)
+	side = Pixels(self, side)
+	Point(self, tri, 'BOTTOMLEFT')
+	tri:SetSize(side, side)
+	tri:SetColorTexture(1, 1, 1)
+	if self.mirrored then
+		tri:SetVertexOffset(UPPER_LEFT_VERTEX or 1, 0, -side)
+	else
+		tri:SetVertexOffset(UPPER_RIGHT_VERTEX or 3, 0, -side)
+	end
+	return tri
+end
+
+local function AddRoleCorner(self)
+	local pad = Pixels(self, PADDING)
+	local side = math.max(1, ns.PixelCount(self, PARTY_POWER_HEIGHT)) -- pixels
+	local corner = CreateFrame('Frame', nil, self)
+	Point(self, corner, 'BOTTOMLEFT', pad, pad)
+	corner:SetSize(Pixels(self, side + 1), Pixels(self, side + 1))
+	-- Over the bars, their prediction bars and lifted text.
+	corner:SetFrameLevel(self:GetFrameLevel() + 10)
+	corner:Hide()
+
+	local edge = Triangle(self, corner, 0, side + 1)
+	edge:SetVertexColor(unpack(ns.colors.BACKDROP))
+	corner.fill = Triangle(self, corner, 1, side)
+
+	corner.Override = UpdateRole
+	self.GroupRoleIndicator = corner
+	-- oUF listens for PLAYER_ROLES_ASSIGNED only; roles also change with the roster.
+	self:RegisterEvent('GROUP_ROSTER_UPDATE', UpdateRole, true)
+end
+
 -- Predictions, both oUF sub-widgets resolved by the client (secret-safe):
 -- incoming heals extend the health fill, and the power cost of the spell
 -- being cast is marked at the end of the power fill. Both are child frames
@@ -565,6 +624,11 @@ local function Style(self, unit)
 	self.Health.UpdateColor = UpdateHealthColor
 	-- Flat hostile/neutral colours.
 	self.Health.colorReaction = unit == 'target' or unit == 'targettarget' or boss
+
+	-- Roles; on target of target, to see who has aggro while off-tanking.
+	if party or raid or unit == 'targettarget' then
+		AddRoleCorner(self)
+	end
 
 	if small then
 		return
