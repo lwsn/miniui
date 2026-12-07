@@ -5,7 +5,8 @@ local oUF = ns.oUF
 -- power bar's height, name on the left and health percentage on the right,
 -- inside it, no outline. Your own debuffs sit above the bar and a cast bar
 -- hangs below. The target is marked by a 1.1x scale only; a mob
--- you have threat on gets a muted red edge. A target marker icon (skull,
+-- you have threat on gets a muted red edge, one another tank holds an
+-- amber one. A target marker icon (skull,
 -- cross, ...) sits left of the bar. Friendly plates (where shown at all) are
 -- reduced to the name and marker.
 --
@@ -47,6 +48,9 @@ end
 -- Edge colour while you have threat on the mob (any UnitThreatSituation
 -- status above 0: pulling ahead of the tank, or it's on you).
 local THREAT = { 0.72, 0.20, 0.16 } -- muted red
+-- While another group member with the tank role holds it (and you have no
+-- threat): off-tanking at a glance.
+local OTHER_TANK = { 0.75, 0.58, 0.12 } -- muted amber
 
 -- Edges ------------------------------------------------------------------------------
 
@@ -134,6 +138,41 @@ end
 
 -- Threat ---------------------------------------------------------------------------
 
+-- Group members with the tank role, other than you; rebuilt when the
+-- roster or roles change.
+local otherTanks = {}
+
+local function UpdateTanks()
+	wipe(otherTanks)
+	local prefix, count = 'party', GetNumSubgroupMembers()
+	if IsInRaid() then
+		prefix, count = 'raid', GetNumGroupMembers()
+	end
+	for i = 1, count do
+		local unit = prefix .. i
+		local role = UnitGroupRolesAssigned(unit)
+		local isPlayer = UnitIsUnit(unit, 'player')
+		if ns.IsKnown(role, isPlayer) and role == 'TANK' and not isPlayer then
+			otherTanks[#otherTanks + 1] = unit
+		end
+	end
+end
+
+local tankWatcher = CreateFrame('Frame')
+ns.RegisterEvents(tankWatcher, { 'GROUP_ROSTER_UPDATE', 'PLAYER_ROLES_ASSIGNED', 'PLAYER_ENTERING_WORLD' })
+tankWatcher:SetScript('OnEvent', UpdateTanks)
+
+-- Whether another tank is the mob's primary target (threat status 2 or 3).
+local function OtherTankHolds(mob)
+	for _, tank in ipairs(otherTanks) do
+		local status = UnitThreatSituation(tank, mob)
+		if ns.IsKnown(status) and status and status >= 2 then
+			return true
+		end
+	end
+	return false
+end
+
 -- Threat tints the edges; a secret or empty status leaves them black. Not
 -- oUF's ThreatIndicator, which compares the status in Lua.
 local function UpdateThreat(self, _, unit)
@@ -142,6 +181,8 @@ local function UpdateThreat(self, _, unit)
 	local status = unit and UnitExists(unit) and UnitThreatSituation('player', unit)
 	if ns.IsKnown(status) and status and status > 0 then
 		ColorEdges(self.Edges, unpack(THREAT))
+	elseif unit and #otherTanks > 0 and OtherTankHolds(unit) then
+		ColorEdges(self.Edges, unpack(OTHER_TANK))
 	else
 		ColorEdges(self.Edges, 0, 0, 0)
 	end
