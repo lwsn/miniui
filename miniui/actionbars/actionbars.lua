@@ -2,13 +2,14 @@ local _, ns = ...
 
 -- Action bars 1-3. Bar 1 is a 6x2 grid of wide buttons below the screen
 -- centre, a little smaller each way than bars 2 and 3's
--- (ns.layout.MainButtonPixels), with the
--- player and target frames hung off its sides (see unitframes/spawn.lua).
+-- (ns.layout.MainButtonPixels), in the middle of the stack: player strip
+-- above, cooldown timeline and target below (see unitframes/spawn.lua).
 -- Bars 2 and 3 are single rows of 12 either side of the XP and reputation
 -- bars' column at the bottom centre (statusbars/statusbars.lua),
--- bottom-aligned with it. Their buttons are as wide as bar 1's but only as
--- tall as a reputation bar, styled like auras (ns.SkinButton's wide mode). The chat sits left of bar 2 and the minimap right
--- of bar 3. Every size and offset is a whole number of physical pixels,
+-- bottom-aligned with it. Their buttons are as wide as square action
+-- buttons but only as tall as a reputation bar, styled like auras
+-- (ns.SkinButton's wide mode). The chat sits left of bar 2 and the minimap
+-- right of bar 3. Every size and offset is a whole number of physical pixels,
 -- starting from a pixel-aligned origin, so 1px gaps stay 1px.
 --
 -- Buttons are bare SecureActionButtonTemplate buttons with all display code

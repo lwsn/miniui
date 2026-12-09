@@ -1,13 +1,12 @@
 local _, ns = ...
 
--- Pet bar and leave-vehicle button, at the bottom of the stack under action
--- bar 1: below the cooldown timeline (actionbars/cooldowns.lua), the
--- target frame and its cast bar's room (unitframes/spawn.lua, style.lua),
--- 1px gaps, shown only
--- when needed. Vehicle, possess and override abilities don't need a bar of
+-- Pet bar and leave-vehicle button, 1px above the XP and reputation column
+-- at the bottom centre (statusbars/statusbars.lua), which always has room
+-- for both bars, shown only when needed. Vehicle, possess and override abilities don't need a bar of
 -- their own: bar 1 pages to them (actionbars/actionbars.lua).
 --
--- The pet bar's 10 buttons are sized to span bar 1's width exactly: button
+-- The pet bar's 10 buttons are sized to span the column's width (bar 1's)
+-- exactly: button
 -- size is rounded down and the leftover pixels go one each to the first
 -- buttons, so borders stay on whole pixels. Same bare-secure-button approach
 -- as the action bars; keys bound to Blizzard's pet buttons
@@ -21,7 +20,6 @@ local EXIT_ICON = [[Interface\Vehicles\UI-Vehicles-Button-Exit-Up]]
 
 local BLIZZARD = { 'PetActionBar', 'PetActionBarFrame', 'MainMenuBarVehicleLeaveButton' }
 
-local bar1 = ns.actionbar
 
 local petbar = CreateFrame('Frame', 'miniuiPetBar', UIParent, 'SecureHandlerStateTemplate')
 local buttons = {}
@@ -125,12 +123,7 @@ RegisterStateDriver(leave, 'visibility', '[canexitvehicle] show; hide')
 
 local function Layout()
 	local px = ns.Pixels(petbar, 1)
-	-- Clear of the cooldown timeline, the target frame and its cast bar,
-	-- skipped by offset rather than anchored to (the timeline isn't
-	-- protected, and the cast bar comes and goes).
-	local gap = ns.layout.gap
-	local top = -(ns.layout.buttonSpacing + ns.layout.CooldownPixels(petbar) + gap + ns.layout.TargetPixels(petbar)
-		+ gap + ns.layout.CastPixels(petbar) + gap) * px
+	local gap = ns.layout.gap * px
 	local width = ns.layout.MainPixels(petbar)
 	local spacing = ns.layout.buttonSpacing
 
@@ -140,7 +133,7 @@ local function Layout()
 
 	petbar:SetSize(width * px, size * px)
 	petbar:ClearAllPoints()
-	petbar:SetPoint('TOPLEFT', bar1, 'BOTTOMLEFT', 0, top)
+	petbar:SetPoint('BOTTOMLEFT', ns.statusbars, 'TOPLEFT', 0, gap)
 
 	local x = 0
 	for i, button in ipairs(buttons) do
@@ -155,7 +148,7 @@ local function Layout()
 	local buttonSize = ns.layout.ButtonPixels(leave)
 	leave:SetSize(buttonSize * px, buttonSize * px)
 	leave:ClearAllPoints()
-	leave:SetPoint('TOPLEFT', bar1, 'BOTTOMLEFT', 0, top)
+	leave:SetPoint('BOTTOMLEFT', ns.statusbars, 'TOPLEFT', 0, gap)
 end
 
 local function Bind()

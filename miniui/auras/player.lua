@@ -1,7 +1,7 @@
 local _, ns = ...
 
--- Hides Blizzard's buff frame. Player buffs and debuffs are shown above the
--- player frame instead (unitframes/auras.lua).
+-- Hides Blizzard's buff frame. Player buffs and debuffs are shown beside the
+-- stack under the screen centre instead (unitframes/auras.lua).
 
 -- Weapon enchants (poisons, oils) live in TemporaryEnchantFrame on clients
 -- that have it; it's left alone because aura containers don't show them.

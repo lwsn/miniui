@@ -12,7 +12,6 @@ local oUF = ns.oUF
 
 ns.auras = {
 	WIDTH = 32, -- UI units, snapped to whole pixels per container
-	HEIGHT = 16,
 	-- Inner ring tints (options.edgeColor). A debuff's dispel type colour
 	-- replaces its tint.
 	BUFF_EDGE = { 0.16, 0.30, 0.17 }, -- dark green

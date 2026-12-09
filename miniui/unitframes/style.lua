@@ -4,10 +4,8 @@ local oUF = ns.oUF
 local Pixels, Snap, CreateText = ns.Pixels, ns.Snap, ns.CreateText
 
 local TEXTURE = ns.media.texture
-local HEALTH_HEIGHT = ns.layout.healthHeight
 local PADDING = 1 -- physical pixels between the backdrop edge and the bars, and between bars
-local PARTY_WIDTH = 140
-local PARTY_POWER_HEIGHT = 4
+local ROLE_CORNER = 4 -- UI units: the role corner's legs
 
 local function CreateBar(parent)
 	local bar = CreateFrame('StatusBar', nil, parent)
@@ -109,14 +107,18 @@ end
 -- Builds the frame's regions without any oUF wiring, so dev tools can render
 -- the exact same layout on plain frames. Sets self.Health (with .Text),
 -- self.Power (no text) and self.NameText.
-local function Layout(self)
+local function Layout(self, headerSized)
 	local pad = Pixels(self, PADDING)
 	-- Power as thin as the player's health bar, no text; health takes the
 	-- rest of ns.layout.TargetPixels.
 	local _, powerPixels = ns.layout.PlayerPixels(self)
 	local powerHeight = Pixels(self, powerPixels)
-	-- As wide as action bar 1, in the stack below it (spawn.lua).
-	self:SetSize(Pixels(self, ns.layout.MainPixels(self)), Pixels(self, ns.layout.TargetPixels(self)))
+	-- As wide as action bar 1, in the stack below it (spawn.lua). Party
+	-- members are sized by their header's secure config instead, since they
+	-- can join in combat.
+	if not headerSized then
+		self:SetSize(Pixels(self, ns.layout.MainPixels(self)), Pixels(self, ns.layout.TargetPixels(self)))
+	end
 
 	-- Backdrop fills the frame exactly; the bars sit inside it, padded by a
 	-- pixel, so the backdrop shows as a 1px outline and a 1px divider.
@@ -155,14 +157,27 @@ local function Layout(self)
 
 end
 
+-- Mana fraction -> the additional power bar's alpha: hidden at full, so the
+-- power bar shows whole. A curve the client evaluates, since power can be
+-- secret.
+local HIDE_WHEN_FULL = C_CurveUtil.CreateCurve()
+HIDE_WHEN_FULL:SetType(Enum.LuaCurveType.Step)
+HIDE_WHEN_FULL:AddPoint(0, 1)
+HIDE_WHEN_FULL:AddPoint(0.9995, 0)
+
+local function PostUpdateAdditionalPower(element)
+	element:SetAlpha(UnitPowerPercent('player', Enum.PowerType.Mana, false, HIDE_WHEN_FULL))
+end
+
 -- Player: a strip as wide as action bar 1. Health on top, as thin as the
 -- additional power below, no text; a 1px divider; power, its percentage
 -- centred (ns.layout.PlayerPixels).
 --
 -- Additional power (a druid's mana in cat and bear form) takes the power
 -- bar's bottom half behind its own 1px divider, no text. oUF enables it on
--- the player only and shows it only while the main power isn't mana; the
--- power text stays centred on the whole power bar.
+-- the player only and shows it only while the main power isn't mana; it's
+-- also faded out while full. The power text stays centred on the whole
+-- power bar.
 local function LayoutPlayer(self)
 	local px = Pixels(self, 1)
 	local height, healthPixels, powerPixels = ns.layout.PlayerPixels(self)
@@ -216,6 +231,7 @@ local function LayoutPlayer(self)
 	alt.displayPairs = {
 		DRUID = { [Enum.PowerType.Rage] = true, [Enum.PowerType.Energy] = true },
 	}
+	alt.PostUpdate = PostUpdateAdditionalPower -- hidden (alpha) while full
 	self.AdditionalPower = alt
 end
 
@@ -275,118 +291,46 @@ local function AddCastbar(self, above)
 	ApplyCastColors(Castbar)
 end
 
--- Party frames: the whole frame is as tall as the player's health bar, with a
--- thin text-less power strip at the bottom and no cast bar. Width and height
--- are set by the header's secure config (spawn.lua), since members can join
--- in combat; the bars only anchor to the frame's edges. Boss frames use the
--- same layout and size themselves.
-local function PartySize(frame)
-	return Snap(frame, PARTY_WIDTH), Snap(frame, HEALTH_HEIGHT)
+-- Raid, boss, arena and focus frames (spawn.lua): party members (the
+-- target's layout) split in half, so two columns fill the stack's width,
+-- 1px apart (2px when the width is even, so both columns stay the same
+-- width). Raid members are sized by the headers' secure config, since they
+-- can join in combat.
+--   up to 10 (miniuiRaidSmall): two columns of five in the party column's
+--     place, filled in group order
+--   11-40 (miniuiRaidGroup1-8): a column per group; groups 1-4 in a row,
+--     2 and 3 under the stack, 1 left of it, 4 right; 5-8 a row below
+local NAME_LENGTH = { party = 22, side = 10, raid = 10 }
+
+local function RaidSize(frame)
+	local half = math.floor((ns.layout.MainPixels(frame) - 1) / 2)
+	return Pixels(frame, half), Pixels(frame, ns.layout.TargetPixels(frame))
 end
 
--- Raid frames, by raid size (spawn.lua; the header's name says which,
--- e.g. miniuiRaidLarge5):
---   small (up to 10): party frames, the party column continued
---   medium (11-20): party layout in two columns that together are as wide
---     as the player frame, odd groups left, even right
---   large (21-40): the same columns, each frame as tall as the player's
---     power bar, health and name only
-local RAID_KINDS = { Small = 'small', Medium = 'medium', Large = 'large' }
-local NAME_LENGTH = { party = 16, boss = 16, small = 16, medium = 8, large = 12 }
-
-local function RaidSize(frame, kind)
-	if kind == 'small' then
-		return PartySize(frame)
-	end
-	local width = Pixels(frame, math.floor((ns.layout.UnitFramePixels(frame) - 1) / 2))
-	if kind == 'medium' then
-		return width, Snap(frame, HEALTH_HEIGHT)
-	end
-	return width, Snap(frame, ns.layout.barHeight)
-end
-
--- bare: health and name only (large raids).
-local function LayoutParty(self, bare)
-	local pad = Pixels(self, PADDING)
+-- Pet: a health bar in the first third of the row above the player strip
+-- (ns.layout.PetPixels), as tall as the combo points that share the row,
+-- inside a 1px black border, no text.
+local function LayoutPet(self)
+	local px = Pixels(self, 1)
+	local width, height = ns.layout.PetPixels(self)
+	self:SetSize(width * px, height * px)
 
 	local backdrop = self:CreateTexture(nil, 'BACKGROUND')
 	backdrop:SetAllPoints()
-	backdrop:SetColorTexture(unpack(ns.colors.BACKDROP))
-
-	if bare then
-		local Health = CreateBar(self)
-		Health:SetPoint('TOPLEFT', pad, -pad)
-		Health:SetPoint('BOTTOMRIGHT', -pad, pad)
-		self.Health = Health
-
-		local name = CreateText(Health, 11, 'semibold')
-		name:SetPoint('LEFT', 4, 0)
-		name:SetPoint('RIGHT', -4, 0)
-		name:SetJustifyH('LEFT')
-		name:SetWordWrap(false)
-		self.NameText = name
-		return
-	end
-
-	local Power = CreateBar(self)
-	Power:SetPoint('BOTTOMLEFT', pad, pad)
-	Power:SetPoint('BOTTOMRIGHT', -pad, pad)
-	Power:SetHeight(Snap(self, PARTY_POWER_HEIGHT))
-	self.Power = Power
+	backdrop:SetColorTexture(0, 0, 0, 1)
 
 	local Health = CreateBar(self)
-	Health:SetPoint('TOPLEFT', pad, -pad)
-	Health:SetPoint('TOPRIGHT', -pad, -pad)
-	Health:SetPoint('BOTTOMLEFT', Power, 'TOPLEFT', 0, pad)
-	Health:SetPoint('BOTTOMRIGHT', Power, 'TOPRIGHT', 0, pad)
-	self.Health = Health
-
-	local name = CreateText(Health, unpack(ns.text.bar)) -- as the player's power text
-	name:SetPoint('LEFT', 4, 0)
-	name:SetJustifyH('LEFT')
-	name:SetWordWrap(false)
-	self.NameText = name
-
-	local hp = CreateText(Health, 16, 'semibold')
-	hp:SetPoint('RIGHT', -4, 0)
-	hp:SetJustifyH('RIGHT')
-	Health.Text = hp
-	name:SetPoint('RIGHT', hp, 'LEFT', -6, 0) -- up to the health text
-
-end
-
--- Pet: a vertical health bar as wide as a thin bar is tall and as tall as
--- the old unit frame health bar, inside a 1px border, no text.
--- Party pets: as wide as the party power bar is tall, as tall as the party
--- frame.
-local function LayoutSmall(self, partyPet)
-	local pad = Pixels(self, PADDING)
-	if partyPet then
-		local _, height = PartySize(self)
-		self:SetSize(Snap(self, PARTY_POWER_HEIGHT) + 2 * pad, height)
-	else
-		self:SetSize(Snap(self, ns.layout.barHeight) + 2 * pad, Snap(self, HEALTH_HEIGHT) + 2 * pad)
-	end
-
-	local backdrop = self:CreateTexture(nil, 'BACKGROUND')
-	backdrop:SetAllPoints()
-	backdrop:SetColorTexture(unpack(ns.colors.BACKDROP))
-
-	local Health = CreateBar(self)
-	Health:SetPoint('TOPLEFT', pad, -pad)
-	Health:SetPoint('BOTTOMRIGHT', -pad, pad)
-	Health:SetOrientation('VERTICAL') -- fills bottom to top
-	Health:SetReverseFill(false)
+	Health:SetPoint('TOPLEFT', px, -px)
+	Health:SetPoint('BOTTOMRIGHT', -px, px)
 	self.Health = Health
 end
 
 -- Party and raid roles: a folded-up corner, a right triangle in the frame's
--- bottom-left corner, its legs as long as the party power bar is tall. The
+-- bottom-left corner, its legs ROLE_CORNER long. The
 -- frame's border edges its outer sides; a black copy 1px larger edges the
 -- fold with one diagonal row of pixels, both ends included. Tank, healer
 -- and damage each have a colour; no role shows nothing. Same place and
--- size on every party and raid frame: it covers the power bar's start, or
--- the health bar's in large raids, which have no power bar.
+-- size on every party and raid frame: it covers the power bar's start.
 -- oUF's GroupRoleIndicator with our own update: oUF brings the events and
 -- refreshes when the header hands the frame a new unit.
 local function UpdateRole(self)
@@ -437,7 +381,7 @@ local function CreateCorner(self, side, right)
 end
 
 local function AddRoleCorner(self)
-	local side = math.max(1, ns.PixelCount(self, PARTY_POWER_HEIGHT)) -- pixels
+	local side = math.max(1, ns.PixelCount(self, ROLE_CORNER)) -- pixels
 	local corner = CreateCorner(self, side)
 	corner.Override = UpdateRole
 	self.GroupRoleIndicator = corner
@@ -532,7 +476,7 @@ local function AddPredictions(self)
 	Health.OverDamageAbsorbIndicator = over
 
 	LiftText(Health)
-	if not Power then return end -- large raid frames
+	if not Power then return end
 
 	-- Grows back from the end of the power fill, over what will be spent.
 	local cost = CreateFrame('StatusBar', nil, Power)
@@ -587,37 +531,39 @@ local function Style(self, unit)
 	self:SetScript('OnLeave', OnLeave)
 
 	local party = unit == 'party'
-	local boss = unit and unit:match('^boss%d') ~= nil
-	local parent = self:GetParent()
-	local parentName = parent and parent:GetName()
-	local raid = unit == 'raid' and parentName and RAID_KINDS[parentName:match('^miniuiRaid(%a+)') or '']
-	local partyPet = unit and unit:match('^partypet%d') ~= nil
-	local small = unit == 'pet' or partyPet
+	local raid = unit == 'raid'
+	local pet = unit == 'pet'
+	-- Enemies and focus beside the target: boss and arena frames right of
+	-- it, focus left (spawn.lua).
+	local side = unit and (unit:match('^boss%d') or unit:match('^arena%d') or unit == 'focus') and true or false
 	if party or raid then
-		LayoutParty(self, raid == 'large')
-		-- Out of range members fade.
-		self.Range = { insideAlpha = 1, outsideAlpha = 0.5 }
-	elseif boss then
-		self:SetSize(PartySize(self))
-		LayoutParty(self)
-	elseif small then
-		LayoutSmall(self, partyPet)
+		Layout(self, true) -- like the target
+	elseif side then
+		self:SetSize(RaidSize(self))
+		Layout(self, true) -- like a raid member
+	elseif pet then
+		LayoutPet(self)
 	elseif unit == 'player' then
 		LayoutPlayer(self)
 	else
 		Layout(self)
 	end
 
+	if party or raid then
+		-- Out of range members fade.
+		self.Range = { insideAlpha = 1, outsideAlpha = 0.5 }
+	end
+
 	self.Health.UpdateColor = UpdateHealthColor
 	-- Flat hostile/neutral colours.
-	self.Health.colorReaction = unit == 'target' or boss
+	self.Health.colorReaction = unit == 'target' or side
 
 	-- Roles.
 	if party or raid then
 		AddRoleCorner(self)
 	end
 
-	if small then
+	if pet then
 		return
 	end
 
@@ -626,6 +572,7 @@ local function Style(self, unit)
 	elseif unit == 'target' then
 		AddCastbar(self, false)
 		AddTargetRole(self)
+		ns.auras.AttachTarget(self)
 	end
 
 	-- Your DoTs' remaining damage (dotprediction.lua), before the bar's text
@@ -645,10 +592,11 @@ local function Style(self, unit)
 
 	if unit == 'player' then
 		self:Tag(self.Power.Text, '[perpp]')
-		return -- no other text, and no auras (yet)
+		ns.auras.AttachPlayer(self)
+		return -- no other text
 	end
 
-	local length = NAME_LENGTH[raid or (boss and 'boss') or (party and 'party')] or 22
+	local length = NAME_LENGTH[(raid and 'raid') or (side and 'side') or (party and 'party')] or 22
 	local name = ('[miniui:namecolor][miniui:name(%d)]'):format(length)
 	if unit == 'target' then
 		name = '[miniui:level<$ ]' .. name -- '??b Baron Rivendare'
@@ -658,7 +606,7 @@ local function Style(self, unit)
 		self:Tag(self.Health.Text, '[miniui:health]')
 	end
 
-	if party or raid == 'small' then
+	if party or raid then
 		ns.auras.AttachParty(self, self.Health)
 	end
 end
@@ -694,15 +642,16 @@ end
 oUF.Tags.Events['miniui:name'] = 'UNIT_NAME_UPDATE'
 
 -- Power text follows the fast power event, like the bar (frequentUpdates),
--- instead of the throttled UNIT_POWER_UPDATE.
-oUF.Tags.Events.perpp = 'UNIT_MAXPOWER UNIT_POWER_FREQUENT'
+-- instead of the throttled UNIT_POWER_UPDATE, and the power type changing
+-- (shapeshifts): leaving bear form at full mana changes no value, and the
+-- text would keep showing rage.
+oUF.Tags.Events.perpp = 'UNIT_MAXPOWER UNIT_POWER_FREQUENT UNIT_DISPLAYPOWER'
 
 oUF:RegisterStyle('miniui', Style)
 
 -- Shared with dev tools.
 ns.unitframes = {
 	Layout = Layout,
-	PartySize = PartySize,
 	RaidSize = RaidSize,
 	CreateBar = CreateBar, -- nameplates
 	UpdateHealthColor = UpdateHealthColor,

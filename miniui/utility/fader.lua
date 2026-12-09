@@ -3,9 +3,10 @@ local _, ns = ...
 -- Fades idle frames. Only opacity changes, which is allowed on secure frames
 -- in combat; faded frames keep working (clicks, keybinds).
 --
---   player frame: 10% at full health, no target, out of combat, not casting
---   action bar 1 and the cooldown timeline below it: 10% with no target, out
---   of combat
+-- One rule for the whole stack: the player strip (with its auras and cast
+-- bar), the pet strip, action bar 1 (with the combo points) and the cooldown
+-- timeline go to 10% out of combat, with no target, at full health and not
+-- casting. The target, party and raid frames never fade.
 --
 -- Health is a hidden value on this client, so "full health" can't be tested
 -- in Lua. Instead the client evaluates an opacity curve over health % (1 below
@@ -32,10 +33,12 @@ healthAlpha:AddPoint(1, CreateColor(1, 1, 1, FADED))
 
 local curveRefused = false
 
--- Sets the player frame's opacity from the curve. Returns false if it can't.
+-- Sets a frame's opacity from the curve over the player's health. Returns
+-- false if it can't.
 local function ApplyHealthAlpha(frame)
 	if curveRefused then return false end
-	local values = frame.Health and frame.Health.values
+	local player = ns.playerFrame
+	local values = player and player.Health and player.Health.values
 	if not values then return false end
 	local color = values:EvaluateCurrentHealthPercent(healthAlpha)
 	local _, _, _, alpha = color:GetRGBA()
@@ -46,39 +49,30 @@ local function ApplyHealthAlpha(frame)
 	return true
 end
 
--- Rules: frame getter, and when it should be fully visible. A rule may
--- return 'health' to hand opacity to the health curve.
-local FADERS = {
-	{
-		frame = function() return ns.playerFrame end,
-		visible = function()
-			if state.combat or state.target or state.casting then
-				return true
-			elseif state.fullHealth == nil then
-				return 'health' -- hidden: let the client decide
-			end
-			return not state.fullHealth
-		end,
-	},
-	{
-		frame = function() return ns.actionbar end,
-		visible = function()
-			return state.combat or state.target
-		end,
-	},
-	{
-		frame = function() return ns.cooldownbar end,
-		visible = function()
-			return state.combat or state.target
-		end,
-	},
+-- The stack's frames; looked up each time, since some are made at login.
+local STACK = {
+	function() return ns.playerFrame end,
+	function() return ns.petFrame end,
+	function() return ns.actionbar end,
+	function() return ns.cooldownbar end,
 }
 
+-- Whether the stack is fully visible; 'health' hands opacity to the health
+-- curve.
+local function Visible()
+	if state.combat or state.target or state.casting then
+		return true
+	elseif state.fullHealth == nil then
+		return 'health' -- hidden: let the client decide
+	end
+	return not state.fullHealth
+end
+
 local function Update()
-	for _, fader in ipairs(FADERS) do
-		local frame = fader.frame()
+	local visible = Visible()
+	for _, get in ipairs(STACK) do
+		local frame = get()
 		if frame then
-			local visible = fader.visible()
 			if visible == 'health' then
 				if not ApplyHealthAlpha(frame) then
 					frame:SetAlpha(1)

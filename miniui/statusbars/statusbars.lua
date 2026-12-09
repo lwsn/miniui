@@ -26,8 +26,9 @@ local BLIZZARD = { 'StatusTrackingBarManager', 'MainStatusTrackingBarContainer',
 
 local bars = {} -- bottom to top
 
--- The column: one action button tall, so bars 2 and 3 bottom-align with it.
--- They're protected and anchored here, so it only moves out of combat.
+-- The column: room for both bars (sharing a border). Bars 2 and 3
+-- bottom-align with it and the pet bar sits on top (actionbars/petbar.lua);
+-- they're protected and anchored here, so it only moves out of combat.
 local column = CreateFrame('Frame', 'miniuiStatusBars', UIParent)
 ns.statusbars = column
 
@@ -35,7 +36,7 @@ local function PlaceColumn()
 	if InCombatLockdown() then return end
 	local px = ns.Pixels(column, 1)
 	local width = ns.layout.MainPixels(column)
-	column:SetSize(width * px, ns.layout.ButtonPixels(column) * px)
+	column:SetSize(width * px, (2 * ns.layout.WideButtonPixels(column) - 1) * px)
 	column:ClearAllPoints()
 	-- BOTTOMLEFT rather than BOTTOM: an odd pixel width centred would land
 	-- on half pixels.

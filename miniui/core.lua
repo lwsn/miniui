@@ -58,14 +58,14 @@ end
 
 -- Sizes shared between modules, in UI units.
 ns.layout = {
-	-- Unit frame health fill. Action button icons match it, so the buttons
-	-- line up with the health bar and the divider below it.
-	healthHeight = 31,
+	-- Square action button icon (stance, bag, quest item and leave-vehicle
+	-- buttons); wide buttons are this wide (ButtonPixels).
+	buttonSize = 31,
 	-- Physical pixels between action buttons, aura icons and other tiles in
 	-- one group: -1 makes neighbours share their 1px border.
 	buttonSpacing = -1,
-	-- Thin bars: XP and reputation, the unit frame power bar, nameplate
-	-- health. Wide buttons (bars 2 and 3...) match them, border included.
+	-- Thin bars: XP and reputation, nameplate health. Wide buttons (bars 2
+	-- and 3...) match them, border included; bar 1's are a little smaller.
 	barHeight = 16,
 	-- The row above the chat, minimap and damage meter: chat tabs, zone
 	-- name, meter title.
@@ -78,22 +78,21 @@ ns.layout = {
 	-- UI units kept free at the screen's edges (EdgePixels): the bottom row,
 	-- the chat and minimap clusters on narrow screens, the tracker's corner.
 	edge = 10,
-	-- Action bar 1's columns. Its width is shared by the unit frames, the
-	-- minimap and the pet bar.
+	-- Action bar 1's columns. Its width (MainPixels) is the stack's (player,
+	-- bar 1, cooldown timeline, target, party), the XP column's and the pet
+	-- bar's.
 	mainColumns = 6,
-	-- Aura columns that sat above the player and target frames (debuffs on
-	-- the side next to bar 1, buffs outside; unitframes/auras.lua). Not
-	-- attached in the stacked layout for now; still sizes UnitFramePixels.
-	auraColumns = {
-		player = { buffs = 4, debuffs = 2 },
-		target = { buffs = 3, debuffs = 3 },
-	},
+	-- Player and target buffs (left of the stack) and debuffs (right): each
+	-- fills down `rows` icons, then the next column out, up to `columns`
+	-- (unitframes/auras.lua).
+	playerAuras = { columns = 4, rows = 4 },
+	targetAuras = { columns = 4, rows = 1 },
 }
 
--- Action button size in pixels: icon as tall as the health fill, plus a 1px
--- border on each side.
+-- Action button size in pixels: the icon (buttonSize) plus a 1px border on
+-- each side.
 function ns.layout.ButtonPixels(frame)
-	return math.max(1, math.floor(ns.layout.healthHeight / ns.Pixels(frame, 1) + 0.5)) + 2
+	return math.max(1, math.floor(ns.layout.buttonSize / ns.Pixels(frame, 1) + 0.5)) + 2
 end
 
 -- The screen-edge margin in whole pixels.
@@ -151,11 +150,13 @@ end
 -- number of bars, each with a 1px line under it, inside a 1px border (the
 -- last bar's line is the bottom border). The minimap is square at this
 -- size, about action bar 1's width; the meter's width takes the difference.
-ns.layout.meterBarHeight = 16 -- UI units; the same as barHeight by chance, not by rule
-ns.layout.meterRows = 11
+-- Each bar is as tall as a bar 1 button's icon, so meter rows and bar 1 rows
+-- share a pitch.
+ns.layout.meterRows = 12
 
 function ns.layout.MeterBarPixels(frame)
-	return math.max(1, math.floor(ns.layout.meterBarHeight / ns.Pixels(frame, 1) + 0.5))
+	local _, tall = ns.layout.MainButtonPixels(frame)
+	return tall - 2
 end
 
 -- The window's (and minimap's and chat's) height in pixels, border included.
@@ -187,6 +188,25 @@ function ns.layout.PlayerPixels(frame)
 	return 1 + health + 1 + power + 1, health, power
 end
 
+-- Party column under the stack (unitframes/spawn.lua), in pixels: from bar
+-- 1's bottom edge down to the first member's top. The timeline shares bar
+-- 1's border; then 1px gaps around the target and its cast bar's room.
+function ns.layout.PartyTopPixels(frame)
+	local gap = ns.layout.gap
+	return ns.layout.buttonSpacing + ns.layout.CooldownPixels(frame) + gap
+		+ ns.layout.TargetPixels(frame) + gap + ns.layout.CastPixels(frame) + gap
+end
+
+-- Pet strip (unitframes/style.lua), in pixels: width and height. The row
+-- above the player strip (where the combo points go) is split in thirds
+-- that share their borders, room for up to three pets; this is the first
+-- third, which gets a leftover pixel first. As tall as the combo points.
+function ns.layout.PetPixels(frame)
+	local size, extra = ns.SplitPixels(ns.layout.MainPixels(frame), 3, ns.layout.buttonSpacing)
+	local _, health = ns.layout.PlayerPixels(frame)
+	return size + (extra > 0 and 1 or 0), health + 2
+end
+
 -- Player and target cast bars (unitframes/style.lua): height in pixels,
 -- border included, one bar 1 row.
 function ns.layout.CastPixels(frame)
@@ -200,21 +220,6 @@ end
 function ns.layout.TargetPixels(frame)
 	local _, health, power = ns.layout.PlayerPixels(frame)
 	return power + health + 3
-end
-
--- Side column width in pixels (raid columns; party and boss offsets): action
--- bar 1's width, or wider if the aura columns that used to sit above the
--- player and target frames would need it. Kept from the old side-by-side
--- layout until the side columns are redone.
-function ns.layout.UnitFramePixels(frame)
-	local aura = math.max(1, math.floor(ns.auras.WIDTH / ns.Pixels(frame, 1) + 0.5))
-	local width = ns.layout.MainPixels(frame)
-	for _, c in pairs(ns.layout.auraColumns) do
-		local spacing = ns.layout.buttonSpacing
-		local blocks = (c.buffs * aura + (c.buffs - 1) * spacing) + (c.debuffs * aura + (c.debuffs - 1) * spacing)
-		width = math.max(width, blocks + ns.layout.gap)
-	end
-	return width
 end
 
 -- UI units are not screen pixels unless the UI scale is exactly 768/screenHeight,

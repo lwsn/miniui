@@ -21,11 +21,12 @@ local MIN_COOLDOWN = 2 -- seconds: spells with a shorter base cooldown aren't tr
 local TRINKET_SLOTS = { INVSLOT_TRINKET1 or 13, INVSLOT_TRINKET2 or 14 }
 local TRINKET_DEFAULT = 120 -- seconds, until a trinket's real cooldown has been seen
 
--- Tick lines: one pixel column, a vertical gradient from the border's black
--- at the strip's edges to white (60%) at the centre. Drawn as two halves.
-local TICK_EDGE = CreateColor(0, 0, 0, 1)
-local TICK_CENTER = CreateColor(1, 1, 1, 0.6)
+-- Tick lines: one pixel column between the top and bottom border, the
+-- border's black.
 local LABEL = { 0.55, 0.55, 0.55 }
+-- Pixels the labels are moved down from the strip's middle: the 12pt digits
+-- otherwise read as sitting at the top.
+local LABEL_DROP = 2
 local MARKS = { { 5, '5' }, { 10, '10' }, { 30, '30' }, { 60, '1m' }, { 120, '2m' } }
 
 local bar1 = ns.actionbar
@@ -33,9 +34,10 @@ local bar1 = ns.actionbar
 -- Scale ---------------------------------------------------------------------------
 
 -- Seconds where the scale turns from roughly linear to logarithmic. Higher
--- slows the last seconds and squeezes the long end: at 5 an icon moves about
--- 8px/s as it reaches ready (29px/s at 1), and 1 min sits at 62%.
-local KNEE = 5
+-- slows the last seconds and squeezes the long end. At 8, 5s sits at 13% of
+-- the track and 1 min at 59%; on a 181px-wide bar 1 the 5s tick lands on the
+-- border between its first two buttons.
+local KNEE = 8
 local LOG_MAX = math.log(1 + MAX / KNEE)
 
 -- Fraction of the track for `t` seconds remaining.
@@ -109,16 +111,9 @@ overlay:SetAllPoints()
 
 local ticks = {}
 for i, mark in ipairs(MARKS) do
-	local line = {}
-	for half = 1, 2 do
-		local texture = overlay:CreateTexture(nil, 'OVERLAY')
-		texture:SetColorTexture(1, 1, 1, 1)
-		line[half] = texture
-	end
-	-- VERTICAL gradients run from the bottom colour to the top colour.
-	line[1]:SetGradient('VERTICAL', TICK_CENTER, TICK_EDGE) -- top half
-	line[2]:SetGradient('VERTICAL', TICK_EDGE, TICK_CENTER) -- bottom half
-	local label = ns.CreateText(bar, 9, 'regular')
+	local line = overlay:CreateTexture(nil, 'OVERLAY')
+	line:SetColorTexture(0, 0, 0, 1)
+	local label = ns.CreateText(bar, unpack(ns.text.bar)) -- as the player's power text
 	label:SetTextColor(unpack(LABEL))
 	label:SetText(mark[2])
 	ticks[i] = { t = mark[1], line = line, label = label }
@@ -200,18 +195,11 @@ local function Place()
 
 	for _, tick in ipairs(ticks) do
 		local tx = left + math.floor(Position(tick.t) * span + 0.5)
-		-- Between the top and bottom border; the top half gets the odd pixel.
-		local inner = size - 2
-		local upper = math.ceil(inner / 2)
-		local top, bottom = tick.line[1], tick.line[2]
-		top:ClearAllPoints()
-		top:SetPoint('TOPLEFT', bar, 'TOPLEFT', tx * px, -px)
-		top:SetSize(px, upper * px)
-		bottom:ClearAllPoints()
-		bottom:SetPoint('TOPLEFT', bar, 'TOPLEFT', tx * px, -(1 + upper) * px)
-		bottom:SetSize(px, (inner - upper) * px)
+		tick.line:ClearAllPoints()
+		tick.line:SetPoint('TOPLEFT', bar, 'TOPLEFT', tx * px, -px)
+		tick.line:SetSize(px, (size - 2) * px)
 		tick.label:ClearAllPoints()
-		tick.label:SetPoint('LEFT', bar, 'TOPLEFT', (tx + 2) * px, -math.floor(size / 2) * px)
+		tick.label:SetPoint('LEFT', bar, 'TOPLEFT', (tx + 2) * px, -(math.floor(size / 2) + LABEL_DROP) * px)
 	end
 
 	for _, entry in pairs(entries) do

@@ -20,16 +20,20 @@ oUF:Factory(function(self)
 	local below = join + ns.layout.CooldownPixels(target) + gap
 	target:SetPoint('TOPLEFT', bar, 'BOTTOMLEFT', 0, -below * ns.Pixels(target, 1))
 
-	-- Pet: left of the player strip, top edges level, 1px apart.
+	-- Pet: the first third of the row 1px above the player strip, where the
+	-- combo points go, under the player's cast bar. The other two thirds are
+	-- room for more pets, which have no unit of their own yet.
 	local pet = self:Spawn('pet')
-	pet:SetPoint('TOPRIGHT', player, 'TOPLEFT', -ns.Pixels(pet, 1), 0)
+	pet:SetPoint('BOTTOMLEFT', player, 'TOPLEFT', 0, gap * ns.Pixels(pet, 1))
+	ns.petFrame = pet -- utility/fader.lua
 
-	-- Party: a column left of the stack, the first member's top level with
-	-- the cooldown timeline (1px below bar 1).
-	-- 1px apart. Sized in the secure config
-	-- so members joining in combat still get the right size.
+	-- Party: members shaped like the target frame, as wide as the stack, in
+	-- a column under it, 1px below the target cast bar's room and 1px
+	-- apart (ns.layout.PartyTopPixels). Sized in the secure config so
+	-- members joining in combat still get the right size.
 	local px = ns.Pixels(UIParent, 1)
-	local width, height = ns.unitframes.PartySize(UIParent)
+	local width = ns.layout.MainPixels(UIParent) * px
+	local height = ns.layout.TargetPixels(UIParent) * px
 	local party = self:SpawnHeader('miniuiParty', nil,
 		'showParty', true,
 		'showPlayer', false,
@@ -38,63 +42,77 @@ oUF:Factory(function(self)
 		'oUF-initialConfigFunction', ('self:SetWidth(%.6f) self:SetHeight(%.6f)'):format(width, height)
 	)
 	party:SetVisibility('custom [group:party,nogroup:raid] show; hide')
-	-- Bar 1's left, minus the 1px gap and the side frame width
-	-- (UnitFramePixels), which the raid columns fill.
-	local columnX = -(1 + ns.layout.UnitFramePixels(UIParent)) * px
-	party:SetPoint('TOPLEFT', bar, 'BOTTOMLEFT', columnX, -px)
+	party:SetPoint('TOPLEFT', bar, 'BOTTOMLEFT', 0, -ns.layout.PartyTopPixels(UIParent) * px)
 
-	-- Party pets: left of their owner's frame, top edges level, 1px apart,
-	-- like the pet beside the player. The header lists members in party
-	-- order, so pet i sits level with member i. Parented to the header to
-	-- hide with it (in raids).
-	for i = 1, 4 do
-		local partyPet = self:Spawn('partypet' .. i)
-		partyPet:SetParent(party)
-		partyPet:SetPoint('TOPRIGHT', party, 'TOPLEFT', -px, -(i - 1) * (height + px))
-	end
 
 	-- Raid: headers per raid size, the game showing the ones that fit (also
-	-- in combat); see RaidSize in style.lua. All start where the party
-	-- column does, 1px apart. Anchored to the bar, not the party header: a
-	-- header that has never shown (logging in while in a raid) has no size,
-	-- so frames anchored to it have no position. Up to 10, one column sorted by group. Above
-	-- that, a header per group in two columns: odd groups left, even right,
-	-- each group in its own five slots.
-	local function Raid(name, kind, visibility, x, y, group)
-		local w, h = ns.unitframes.RaidSize(UIParent, kind)
-		local raid = self:SpawnHeader(name, nil,
+	-- in combat); frames sized by RaidSize in style.lua: half the stack's
+	-- width, like party members. Anchored to the bar, not the party header:
+	-- a header that has never shown (logging in while in a raid) has no
+	-- size, so frames anchored to it have no position.
+	local w, h = ns.unitframes.RaidSize(UIParent)
+	local columnWidth = ns.PixelCount(UIParent, w)
+	local spacing = ns.layout.MainPixels(UIParent) - 2 * columnWidth -- between columns
+	local top = ns.layout.PartyTopPixels(UIParent)
+	local config = ('self:SetWidth(%.6f) self:SetHeight(%.6f)'):format(w, h)
+
+	-- Up to 10: the party column split in half, one header in two columns
+	-- of five, sorted by group, in the party column's place.
+	local small = self:SpawnHeader('miniuiRaidSmall', nil,
+		'showRaid', true,
+		'groupBy', 'GROUP',
+		'groupingOrder', '1,2,3,4,5,6,7,8',
+		'point', 'TOP',
+		'yOffset', -px,
+		'unitsPerColumn', 5,
+		'maxColumns', 2,
+		'columnSpacing', spacing * px,
+		'columnAnchorPoint', 'LEFT',
+		'oUF-initialConfigFunction', config
+	)
+	small:SetVisibility('custom [@raid11,exists] hide; [group:raid] show; hide')
+	small:SetPoint('TOPLEFT', bar, 'BOTTOMLEFT', 0, -top * px)
+
+	-- 11-40: a header per group, so each keeps its own column. Groups 1-4
+	-- in a row, 1-10's two columns shifted one step left (2 and 3 under the
+	-- stack), 1 left of it, 4 right; from 21, groups 5-8 in a row below,
+	-- each under group 1-4's five slots, 1px apart.
+	local step = columnWidth + spacing
+	local rowHeight = 5 * ns.layout.TargetPixels(UIParent) + 5 * ns.layout.gap
+	for g = 1, 8 do
+		local column, row = (g - 1) % 4, math.floor((g - 1) / 4)
+		local group = self:SpawnHeader('miniuiRaidGroup' .. g, nil,
 			'showRaid', true,
-			'groupBy', 'GROUP',
-			'groupingOrder', '1,2,3,4,5,6,7,8',
-			'groupFilter', group or '1,2,3,4,5,6,7,8',
+			'groupFilter', tostring(g),
 			'point', 'TOP',
 			'yOffset', -px,
-			'oUF-initialConfigFunction', ('self:SetWidth(%.6f) self:SetHeight(%.6f)'):format(w, h)
+			'oUF-initialConfigFunction', config
 		)
-		raid:SetVisibility('custom ' .. visibility)
-		raid:SetPoint('TOPLEFT', bar, 'BOTTOMLEFT', columnX + x * (w + px), -px - y * (h + px))
-	end
-	Raid('miniuiRaidSmall', 'small', '[@raid11,exists] hide; [group:raid] show; hide', 0, 0)
-	local sizes = {
-		{ 'Medium', 4, '[@raid21,exists] hide; [@raid11,exists] show; hide' },
-		{ 'Large', 8, '[@raid21,exists] show; hide' },
-	}
-	for _, size in ipairs(sizes) do
-		local kind, groups, visibility = unpack(size)
-		for g = 1, groups do
-			local column, block = (g - 1) % 2, math.floor((g - 1) / 2)
-			Raid('miniuiRaid' .. kind .. g, kind:lower(), visibility, column, block * 5, tostring(g))
-		end
+		group:SetVisibility(row == 0 and 'custom [@raid11,exists] show; hide' or 'custom [@raid21,exists] show; hide')
+		group:SetPoint('TOPLEFT', bar, 'BOTTOMLEFT', (column - 1) * step * px, -(top + row * rowHeight) * px)
 	end
 
 	-- Blizzard's raid frames.
 	ns.HideBlizzard({ 'CompactRaidFrameManager', 'CompactRaidFrameContainer' })
 
-	-- Boss frames: party's mirror image, a column right of the stack,
-	-- 1px apart. Each shows while its boss exists.
-	local right = (1 + ns.layout.UnitFramePixels(UIParent)) * px
+	-- Boss and arena frames: raid frames in a column right of the target's
+	-- debuffs (room for the whole block, 1px either side), the first level
+	-- with the target, the rest growing upwards, 1px apart. Each shows while
+	-- its unit exists; bosses and arena enemies don't meet, so they share
+	-- the column.
+	local auraBlock = ns.auras.BlockPixels(UIParent, ns.layout.targetAuras.columns)
+	local sideX = (gap + auraBlock + gap) * px
 	for i = 1, MAX_BOSS_FRAMES or 5 do
 		local boss = self:Spawn('boss' .. i)
-		boss:SetPoint('TOPRIGHT', bar, 'BOTTOMRIGHT', right, -px - (i - 1) * (height + px))
+		boss:SetPoint('BOTTOMLEFT', target, 'BOTTOMRIGHT', sideX, (i - 1) * (h + px))
 	end
+	for i = 1, 5 do
+		local arena = self:Spawn('arena' .. i)
+		arena:SetPoint('BOTTOMLEFT', target, 'BOTTOMRIGHT', sideX, (i - 1) * (h + px))
+	end
+
+	-- Focus: boss 1's mirror image, left of the target's buffs, level with
+	-- the target.
+	local focus = self:Spawn('focus')
+	focus:SetPoint('BOTTOMRIGHT', target, 'BOTTOMLEFT', -sideX, 0)
 end)

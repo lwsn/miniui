@@ -5,12 +5,12 @@
 Built from the player/target style (`unitframes/style.lua`).
 
 - [x] Pet
-- [x] Target of target
-- [ ] Focus (and focus target?)
+- [x] Target of target (a role corner on the target frame)
+- [x] Focus
 - [x] Party
 - [x] Raid
 - [x] Boss
-- [ ] Arena
+- [x] Arena
 
 ## Upcoming areas
 
