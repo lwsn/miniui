@@ -122,7 +122,7 @@ local function Tiny(self, bar, side, filter, max, options)
 end
 
 function ns.auras.AttachParty(self, bar)
-	Tiny(self, bar, 'LEFT', 'HELPFUL|PLAYER', 6, {
+	Tiny(self, bar, 'LEFT', 'HELPFUL|PLAYER', 4, {
 		sortDirection = AuraContainerSortDirection.Reverse, -- longest first
 	})
 	-- RAID on harmful auras: the ones you can dispel.
