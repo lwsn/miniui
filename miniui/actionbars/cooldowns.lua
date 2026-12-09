@@ -1,6 +1,7 @@
 local _, ns = ...
 
--- Cooldown timeline, 1px below action bar 1 and as wide: a strip with a log
+-- Cooldown timeline, right below action bar 1 (sharing its bottom border)
+-- and as wide: a strip with a log
 -- time scale (ready at the left, 5 min and longer pinned at the right) where
 -- the icon of each spell or trinket on cooldown slides left as it gets
 -- closer to ready. Longer cooldowns draw on top.
@@ -175,7 +176,7 @@ end
 local function Place()
 	local px = ns.Pixels(bar, 1)
 	local x, y = ns.CenterOffsetPixels(bar, bar1:GetLeft(), bar1:GetBottom())
-	y = y - ns.layout.gap
+	y = y - ns.layout.buttonSpacing -- sharing bar 1's bottom border
 	local width = ns.layout.MainPixels(bar)
 	size = ns.layout.CooldownPixels(bar)
 

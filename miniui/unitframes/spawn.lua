@@ -1,29 +1,31 @@
 local _, ns = ...
 local oUF = ns.oUF
 
--- Player and target hang off either side of action bar 1, top-aligned, 1px
--- away. The bar owns the screen position (actionbars/actionbars.lua).
+-- Player, action bar 1, cooldown timeline and target stack in one column,
+-- all as wide as the bar: the player strip above the bar and the timeline
+-- below it, each sharing its 1px border with the bar (buttonSpacing), and
+-- the target 1px below the timeline. The bar owns the screen position
+-- (actionbars/actionbars.lua); the timeline follows it without anchoring
+-- (actionbars/cooldowns.lua), so the target is offset past its height.
 oUF:Factory(function(self)
 	self:SetActiveStyle('miniui')
 	local bar = ns.actionbar
 
+	local gap, join = ns.layout.gap, ns.layout.buttonSpacing
 	local player = self:Spawn('player')
-	player:SetPoint('TOPRIGHT', bar, 'TOPLEFT', -ns.Pixels(player, 1), 0)
+	player:SetPoint('BOTTOMLEFT', bar, 'TOPLEFT', 0, join * ns.Pixels(player, 1))
 	ns.playerFrame = player -- utility/fader.lua
 
 	local target = self:Spawn('target')
-	target:SetPoint('TOPLEFT', bar, 'TOPRIGHT', ns.Pixels(target, 1), 0)
+	local below = join + ns.layout.CooldownPixels(target) + gap
+	target:SetPoint('TOPLEFT', bar, 'BOTTOMLEFT', 0, -below * ns.Pixels(target, 1))
 
-	-- Target of target: right of the target frame, top edges level, 1px apart.
-	local targettarget = self:Spawn('targettarget')
-	targettarget:SetPoint('TOPLEFT', target, 'TOPRIGHT', ns.Pixels(targettarget, 1), 0)
-
-	-- Pet: its mirror image, left of the player frame.
+	-- Pet: left of the player strip, top edges level, 1px apart.
 	local pet = self:Spawn('pet')
 	pet:SetPoint('TOPRIGHT', player, 'TOPLEFT', -ns.Pixels(pet, 1), 0)
 
-	-- Party: a column under the player frame, left edges aligned, the first
-	-- member's top level with the cooldown timeline (1px below bar 1).
+	-- Party: a column left of the stack, the first member's top level with
+	-- the cooldown timeline (1px below bar 1).
 	-- 1px apart. Sized in the secure config
 	-- so members joining in combat still get the right size.
 	local px = ns.Pixels(UIParent, 1)
@@ -36,8 +38,8 @@ oUF:Factory(function(self)
 		'oUF-initialConfigFunction', ('self:SetWidth(%.6f) self:SetHeight(%.6f)'):format(width, height)
 	)
 	party:SetVisibility('custom [group:party,nogroup:raid] show; hide')
-	-- The player frame's left edge: bar 1's left, minus the 1px gap and the
-	-- player frame's width.
+	-- Bar 1's left, minus the 1px gap and the side frame width
+	-- (UnitFramePixels), which the raid columns fill.
 	local columnX = -(1 + ns.layout.UnitFramePixels(UIParent)) * px
 	party:SetPoint('TOPLEFT', bar, 'BOTTOMLEFT', columnX, -px)
 
@@ -88,8 +90,8 @@ oUF:Factory(function(self)
 	-- Blizzard's raid frames.
 	ns.HideBlizzard({ 'CompactRaidFrameManager', 'CompactRaidFrameContainer' })
 
-	-- Boss frames: party's mirror image, a column under the target frame,
-	-- right edges aligned, 1px apart. Each shows while its boss exists.
+	-- Boss frames: party's mirror image, a column right of the stack,
+	-- 1px apart. Each shows while its boss exists.
 	local right = (1 + ns.layout.UnitFramePixels(UIParent)) * px
 	for i = 1, MAX_BOSS_FRAMES or 5 do
 		local boss = self:Spawn('boss' .. i)

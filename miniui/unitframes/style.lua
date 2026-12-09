@@ -9,65 +9,9 @@ local PADDING = 1 -- physical pixels between the backdrop edge and the bars, and
 local PARTY_WIDTH = 140
 local PARTY_POWER_HEIGHT = 4
 
--- Units that keep the normal left-to-right layout. Every other unit is
--- mirrored horizontally: bars fill right-to-left and every anchor and
--- justification is flipped across the vertical axis. Matched on the unit's
--- base name, so 'party3' and 'raidpet12' resolve to 'party' and 'raidpet'.
-local NORMAL = {
-	player = true,
-	pet = true,
-	vehicle = true,
-	party = true,
-	partypet = true,
-	raid = true,
-	raidpet = true,
-}
-
-local function IsMirrored(unit)
-	local base = unit and unit:match('^(%a+)')
-	return not NORMAL[base]
-end
-
-local FLIP = {
-	LEFT = 'RIGHT', RIGHT = 'LEFT',
-	TOPLEFT = 'TOPRIGHT', TOPRIGHT = 'TOPLEFT',
-	BOTTOMLEFT = 'BOTTOMRIGHT', BOTTOMRIGHT = 'BOTTOMLEFT',
-}
-
--- Author layouts as if for the left-hand (unmirrored) frame and route anchors
--- and justification through these helpers; they flip when the frame is mirrored.
-local function Point(frame, region, point, ...)
-	if not frame.mirrored then
-		return region:SetPoint(point, ...)
-	end
-
-	point = FLIP[point] or point
-	local n = select('#', ...)
-	if n == 0 then
-		return region:SetPoint(point)
-	end
-
-	local a, b, c, d = ...
-	if type(a) == 'number' then
-		-- (point, x, y)
-		return region:SetPoint(point, -a, b)
-	elseif n <= 2 then
-		-- (point, relativeTo[, relativePoint])
-		return region:SetPoint(point, a, FLIP[b] or b)
-	else
-		-- (point, relativeTo, relativePoint, x, y)
-		return region:SetPoint(point, a, FLIP[b] or b, -c, d)
-	end
-end
-
-local function Justify(frame, fontString, justify)
-	fontString:SetJustifyH(frame.mirrored and FLIP[justify] or justify)
-end
-
 local function CreateBar(parent)
 	local bar = CreateFrame('StatusBar', nil, parent)
 	bar:SetStatusBarTexture(TEXTURE)
-	bar:SetReverseFill(parent.mirrored == true)
 
 	local bg = bar:CreateTexture(nil, 'BACKGROUND')
 	bg:SetAllPoints()
@@ -100,10 +44,6 @@ local function ApplyPowerColors(element, r, g, b)
 	local tr, tg, tb = r + (1 - r) * tint, g + (1 - g) * tint, b + (1 - b) * tint
 	if element.Text then
 		element.Text:SetTextColor(tr, tg, tb)
-	end
-	-- Level text's base colour; its tag overrides it except for even-level units.
-	if element.Level then
-		element.Level:SetTextColor(tr, tg, tb)
 	end
 end
 
@@ -167,16 +107,16 @@ local function UpdateHealthColor(self, event, unit)
 end
 
 -- Builds the frame's regions without any oUF wiring, so dev tools can render
--- the exact same layout on plain frames. Sets self.Health and self.Power (each
--- with .Text) and self.NameText.
+-- the exact same layout on plain frames. Sets self.Health (with .Text),
+-- self.Power (no text) and self.NameText.
 local function Layout(self)
 	local pad = Pixels(self, PADDING)
-	-- Bar heights are snapped on their own and the frame is built from them,
-	-- so the health bar is exactly as tall as an action button.
-	local healthHeight = Snap(self, HEALTH_HEIGHT)
-	local powerHeight = Snap(self, ns.layout.barHeight)
-	-- As wide as action bar 1, or the player's aura columns if wider.
-	self:SetSize(Pixels(self, ns.layout.UnitFramePixels(self)), healthHeight + powerHeight + 3 * pad)
+	-- Power as thin as the player's health bar, no text; health takes the
+	-- rest of ns.layout.TargetPixels.
+	local _, powerPixels = ns.layout.PlayerPixels(self)
+	local powerHeight = Pixels(self, powerPixels)
+	-- As wide as action bar 1, in the stack below it (spawn.lua).
+	self:SetSize(Pixels(self, ns.layout.MainPixels(self)), Pixels(self, ns.layout.TargetPixels(self)))
 
 	-- Backdrop fills the frame exactly; the bars sit inside it, padded by a
 	-- pixel, so the backdrop shows as a 1px outline and a 1px divider.
@@ -186,97 +126,86 @@ local function Layout(self)
 
 	-- Power
 	local Power = CreateBar(self)
-	Point(self, Power, 'BOTTOMLEFT', pad, pad)
-	Point(self, Power, 'BOTTOMRIGHT', -pad, pad)
+	Power:SetPoint('BOTTOMLEFT', pad, pad)
+	Power:SetPoint('BOTTOMRIGHT', -pad, pad)
 	Power:SetHeight(powerHeight)
 	self.Power = Power
 
 	-- Health
 	local Health = CreateBar(self)
-	Point(self, Health, 'TOPLEFT', pad, -pad)
-	Point(self, Health, 'TOPRIGHT', -pad, -pad)
-	Point(self, Health, 'BOTTOMLEFT', Power, 'TOPLEFT', 0, pad)
-	Point(self, Health, 'BOTTOMRIGHT', Power, 'TOPRIGHT', 0, pad)
+	Health:SetPoint('TOPLEFT', pad, -pad)
+	Health:SetPoint('TOPRIGHT', -pad, -pad)
+	Health:SetPoint('BOTTOMLEFT', Power, 'TOPLEFT', 0, pad)
+	Health:SetPoint('BOTTOMRIGHT', Power, 'TOPRIGHT', 0, pad)
 	self.Health = Health
 
-	-- Cast bar: a strip hung below the frame, its top divider being the
-	-- frame's bottom border. Power, divider and cast bar together are as tall
-	-- as the health bar, so the frame bottom lines up with the action bar's.
-	-- The spell icon fills that height at the outer edge, over the power bar,
-	-- and the cast bar starts 1px inside it.
-	local Castbar = CreateBar(self)
-	Castbar:SetFrameLevel(Power:GetFrameLevel() + 5) -- icon draws over the power bar
-	Point(self, Castbar, 'TOPLEFT', self, 'BOTTOMLEFT', healthHeight + 2 * pad, 0)
-	Point(self, Castbar, 'TOPRIGHT', self, 'BOTTOMRIGHT', -pad, 0)
-	Castbar:SetHeight(math.max(pad, healthHeight - powerHeight - pad))
-	self.Castbar = Castbar
+	-- Text
+	local name = CreateText(Health, unpack(ns.text.bar))
+	name:SetPoint('LEFT', 4, 0)
+	name:SetJustifyH('LEFT')
+	name:SetWordWrap(false)
+	self.NameText = name
 
-	-- Black edges, all BACKDROP like the frame's and never overlapping, so every
-	-- border pixel is the same shade. The frame's own backdrop supplies the
-	-- cast bar's top edge and the icon's edges beside the power bar.
-	local function Edge(point1, rel1, relPoint1, x1, y1, point2, rel2, relPoint2, x2, y2)
-		local edge = Castbar:CreateTexture(nil, 'BACKGROUND', nil, -8)
-		Point(self, edge, point1, rel1, relPoint1, x1, y1)
-		Point(self, edge, point2, rel2, relPoint2, x2, y2)
-		edge:SetColorTexture(unpack(ns.colors.BACKDROP))
-	end
+	local hp = CreateText(Health, unpack(ns.text.bar))
+	hp:SetPoint('RIGHT', -4, 0)
+	hp:SetJustifyH('RIGHT')
+	Health.Text = hp -- coloured by ApplyHealthColors
+	-- The name takes whatever the health text leaves free.
+	name:SetPoint('RIGHT', hp, 'LEFT', -6, 0)
 
-	-- Cast bar: inner side and bottom (the icon's edge is its outer side).
-	Edge('TOPLEFT', Castbar, 'TOPLEFT', 0, 0, 'BOTTOMRIGHT', Castbar, 'BOTTOMRIGHT', pad, -pad)
+end
 
-	local icon = Castbar:CreateTexture(nil, 'ARTWORK')
-	Point(self, icon, 'TOPLEFT', Power, 'TOPLEFT', 0, 0)
-	icon:SetSize(healthHeight, healthHeight)
-	icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-	Castbar.Icon = icon
+-- Player: a strip as wide as action bar 1. Health on top, as thin as the
+-- additional power below, no text; a 1px divider; power, its percentage
+-- centred (ns.layout.PlayerPixels).
+--
+-- Additional power (a druid's mana in cat and bear form) takes the power
+-- bar's bottom half behind its own 1px divider, no text. oUF enables it on
+-- the player only and shows it only while the main power isn't mana; the
+-- power text stays centred on the whole power bar.
+local function LayoutPlayer(self)
+	local px = Pixels(self, 1)
+	local height, healthPixels, powerPixels = ns.layout.PlayerPixels(self)
+	self:SetSize(Pixels(self, ns.layout.MainPixels(self)), height * px)
 
-	-- Icon: divider toward the bars, bottom, and outer side below the frame.
-	Edge('TOPLEFT', icon, 'TOPRIGHT', 0, 0, 'BOTTOMRIGHT', icon, 'BOTTOMRIGHT', pad, 0)
-	Edge('TOPLEFT', icon, 'BOTTOMLEFT', -pad, 0, 'BOTTOMRIGHT', icon, 'BOTTOMRIGHT', pad, -pad)
-	Edge('TOPLEFT', self, 'BOTTOMLEFT', 0, 0, 'BOTTOMRIGHT', icon, 'BOTTOMLEFT', 0, 0)
+	-- Black behind the bars: the edges and the divider.
+	local backdrop = self:CreateTexture(nil, 'BACKGROUND')
+	backdrop:SetAllPoints()
+	backdrop:SetColorTexture(0, 0, 0, 1)
 
-	-- Uninterruptible tint: covers only the fill, faded in by oUF.
-	local shield = Castbar:CreateTexture(nil, 'ARTWORK', nil, 1)
-	shield:SetAllPoints(Castbar:GetStatusBarTexture())
-	shield:SetTexture(TEXTURE)
-	Castbar.Shield = shield
+	local Health = CreateBar(self)
+	Health:SetPoint('TOPLEFT', px, -px)
+	Health:SetPoint('TOPRIGHT', -px, -px)
+	Health:SetHeight(healthPixels * px)
+	self.Health = Health
 
-	local spell = CreateText(Castbar, unpack(ns.text.bar))
-	Point(self, spell, 'LEFT', 4, 0)
-	Point(self, spell, 'RIGHT', Castbar, 'RIGHT', -40, 0)
-	Justify(self, spell, 'LEFT')
-	spell:SetWordWrap(false)
-	Castbar.Text = spell
+	local Power = CreateBar(self)
+	Power:SetPoint('BOTTOMLEFT', px, px)
+	Power:SetPoint('BOTTOMRIGHT', -px, px)
+	Power:SetHeight(powerPixels * px)
+	self.Power = Power
 
-	local time = CreateText(Castbar, unpack(ns.text.bar))
-	Point(self, time, 'RIGHT', Castbar, 'RIGHT', -4, 0)
-	Justify(self, time, 'RIGHT')
-	Castbar.Time = time
+	local pp = CreateText(Power, unpack(ns.text.bar))
+	pp:SetPoint('CENTER')
+	pp:SetJustifyH('CENTER')
+	Power.Text = pp -- coloured by ApplyPowerColors; lifted by AddPredictions
 
-	ApplyCastColors(Castbar)
-
-	-- Additional power (a druid's mana in cat and bear form): the top half of
-	-- the cast bar's strip, the whole width, no text, below the cast bar so a
-	-- cast covers it. oUF
-	-- enables it on the player only, and shows it only while the main power
-	-- isn't mana.
-	local alt = CreateBar(self)
-	alt:SetFrameLevel(Power:GetFrameLevel() + 1)
-	Point(self, alt, 'TOPLEFT', self, 'BOTTOMLEFT', pad, 0)
-	Point(self, alt, 'TOPRIGHT', self, 'BOTTOMRIGHT', -pad, 0)
-	alt:SetHeight(math.max(1, math.floor(Castbar:GetHeight() / pad / 2)) * pad)
+	-- Bottom half (the smaller one when odd, as tall as health) over the
+	-- power bar, above its cost prediction and below the lifted text (two
+	-- levels up).
+	local altPixels = healthPixels
+	local alt = CreateBar(Power)
+	alt:SetFrameLevel(Power:GetFrameLevel() + 2)
+	alt:SetPoint('BOTTOMLEFT')
+	alt:SetPoint('BOTTOMRIGHT')
+	alt:SetHeight(altPixels * px)
 	alt:Hide()
 
-	-- Outer sides and bottom; the frame's bottom border is the top edge.
-	local function AltEdge(point1, rel1, relPoint1, x1, y1, point2, rel2, relPoint2, x2, y2)
-		local edge = alt:CreateTexture(nil, 'BACKGROUND', nil, -8)
-		Point(self, edge, point1, rel1, relPoint1, x1, y1)
-		Point(self, edge, point2, rel2, relPoint2, x2, y2)
-		edge:SetColorTexture(unpack(ns.colors.BACKDROP))
-	end
-	AltEdge('TOPLEFT', self, 'BOTTOMLEFT', 0, 0, 'BOTTOMRIGHT', alt, 'BOTTOMLEFT', 0, -pad)
-	AltEdge('TOPLEFT', alt, 'BOTTOMLEFT', 0, 0, 'BOTTOMRIGHT', alt, 'BOTTOMRIGHT', pad, -pad)
-	AltEdge('TOPLEFT', alt, 'TOPRIGHT', 0, 0, 'BOTTOMRIGHT', alt, 'BOTTOMRIGHT', pad, 0)
+	local divider = alt:CreateTexture(nil, 'BACKGROUND', nil, -8)
+	divider:SetPoint('BOTTOMLEFT', alt, 'TOPLEFT')
+	divider:SetPoint('BOTTOMRIGHT', alt, 'TOPRIGHT')
+	divider:SetHeight(px)
+	divider:SetColorTexture(0, 0, 0, 1)
 
 	local mana = oUF.colors.power.MANA
 	alt:SetStatusBarColor(mana:GetRGB())
@@ -288,40 +217,69 @@ local function Layout(self)
 		DRUID = { [Enum.PowerType.Rage] = true, [Enum.PowerType.Energy] = true },
 	}
 	self.AdditionalPower = alt
+end
 
-	-- Text
-	local name = CreateText(Health, 13, 'semibold')
-	Point(self, name, 'LEFT', 4, 0)
-	Justify(self, name, 'LEFT')
-	name:SetWordWrap(false)
-	self.NameText = name
+-- Player and target cast bars: a box as wide as the frame and one bar 1 row
+-- tall (ns.layout.CastPixels), 1px from it: above the player strip (drawn
+-- over the combo points there), below the target frame. The spell icon is a
+-- square at the left, then a 1px divider, then the bar with the spell name
+-- and time. The box's black is drawn by the bar itself, outside its bounds,
+-- so oUF showing and hiding the bar shows and hides all of it.
+local function AddCastbar(self, above)
+	local px = Pixels(self, 1)
+	local inner = ns.layout.CastPixels(self) - 2 -- icon side and bar height
+	local y = (ns.layout.gap + 1) * px -- frame edge to the bar's edge
 
-	local hp = CreateText(Health, 20, 'semibold')
-	Point(self, hp, 'RIGHT', -4, 0)
-	Justify(self, hp, 'RIGHT')
-	Health.Text = hp -- coloured by ApplyHealthColors
-	-- The name takes whatever the health text leaves free.
-	Point(self, name, 'RIGHT', hp, 'LEFT', -8, 0)
+	local Castbar = CreateBar(self)
+	if above then
+		Castbar:SetPoint('BOTTOMLEFT', self, 'TOPLEFT', (inner + 2) * px, y)
+		Castbar:SetPoint('BOTTOMRIGHT', self, 'TOPRIGHT', -px, y)
+		Castbar:SetFrameStrata('HIGH') -- over the combo points
+	else
+		Castbar:SetPoint('TOPLEFT', self, 'BOTTOMLEFT', (inner + 2) * px, -y)
+		Castbar:SetPoint('TOPRIGHT', self, 'BOTTOMRIGHT', -px, -y)
+	end
+	Castbar:SetHeight(inner * px)
+	self.Castbar = Castbar
 
-	local pp = CreateText(Power, unpack(ns.text.bar))
-	Point(self, pp, 'RIGHT', -4, 0)
-	Justify(self, pp, 'RIGHT')
-	Power.Text = pp -- coloured by ApplyPowerColors
+	-- The box: border, icon area and divider, under the bar's background.
+	local box = Castbar:CreateTexture(nil, 'BACKGROUND', nil, -8)
+	box:SetPoint('TOPLEFT', Castbar, 'TOPLEFT', -(inner + 2) * px, px)
+	box:SetPoint('BOTTOMRIGHT', Castbar, 'BOTTOMRIGHT', px, -px)
+	box:SetColorTexture(0, 0, 0, 1)
 
-	-- Level opposite the power text; coloured by its tag.
-	local level = CreateText(Power, unpack(ns.text.bar))
-	Point(self, level, 'LEFT', 4, 0)
-	Justify(self, level, 'LEFT')
-	self.LevelText = level
-	Power.Level = level -- coloured by ApplyPowerColors, unless the tag colours it
+	local icon = Castbar:CreateTexture(nil, 'ARTWORK')
+	icon:SetPoint('TOPRIGHT', Castbar, 'TOPLEFT', -px, 0)
+	icon:SetSize(inner * px, inner * px)
+	icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	Castbar.Icon = icon
 
+	-- Uninterruptible tint: covers only the fill, faded in by oUF.
+	local shield = Castbar:CreateTexture(nil, 'ARTWORK', nil, 1)
+	shield:SetAllPoints(Castbar:GetStatusBarTexture())
+	shield:SetTexture(TEXTURE)
+	Castbar.Shield = shield
+
+	local time = CreateText(Castbar, unpack(ns.text.bar))
+	time:SetPoint('RIGHT', -4, 0)
+	time:SetJustifyH('RIGHT')
+	Castbar.Time = time
+
+	local spell = CreateText(Castbar, unpack(ns.text.bar))
+	spell:SetPoint('LEFT', 4, 0)
+	spell:SetPoint('RIGHT', time, 'LEFT', -6, 0)
+	spell:SetJustifyH('LEFT')
+	spell:SetWordWrap(false)
+	Castbar.Text = spell
+
+	ApplyCastColors(Castbar)
 end
 
 -- Party frames: the whole frame is as tall as the player's health bar, with a
 -- thin text-less power strip at the bottom and no cast bar. Width and height
 -- are set by the header's secure config (spawn.lua), since members can join
 -- in combat; the bars only anchor to the frame's edges. Boss frames use the
--- same layout, mirrored, and size themselves.
+-- same layout and size themselves.
 local function PartySize(frame)
 	return Snap(frame, PARTY_WIDTH), Snap(frame, HEALTH_HEIGHT)
 end
@@ -357,49 +315,48 @@ local function LayoutParty(self, bare)
 
 	if bare then
 		local Health = CreateBar(self)
-		Point(self, Health, 'TOPLEFT', pad, -pad)
-		Point(self, Health, 'BOTTOMRIGHT', -pad, pad)
+		Health:SetPoint('TOPLEFT', pad, -pad)
+		Health:SetPoint('BOTTOMRIGHT', -pad, pad)
 		self.Health = Health
 
 		local name = CreateText(Health, 11, 'semibold')
-		Point(self, name, 'LEFT', 4, 0)
-		Point(self, name, 'RIGHT', -4, 0)
-		Justify(self, name, 'LEFT')
+		name:SetPoint('LEFT', 4, 0)
+		name:SetPoint('RIGHT', -4, 0)
+		name:SetJustifyH('LEFT')
 		name:SetWordWrap(false)
 		self.NameText = name
 		return
 	end
 
 	local Power = CreateBar(self)
-	Point(self, Power, 'BOTTOMLEFT', pad, pad)
-	Point(self, Power, 'BOTTOMRIGHT', -pad, pad)
+	Power:SetPoint('BOTTOMLEFT', pad, pad)
+	Power:SetPoint('BOTTOMRIGHT', -pad, pad)
 	Power:SetHeight(Snap(self, PARTY_POWER_HEIGHT))
 	self.Power = Power
 
 	local Health = CreateBar(self)
-	Point(self, Health, 'TOPLEFT', pad, -pad)
-	Point(self, Health, 'TOPRIGHT', -pad, -pad)
-	Point(self, Health, 'BOTTOMLEFT', Power, 'TOPLEFT', 0, pad)
-	Point(self, Health, 'BOTTOMRIGHT', Power, 'TOPRIGHT', 0, pad)
+	Health:SetPoint('TOPLEFT', pad, -pad)
+	Health:SetPoint('TOPRIGHT', -pad, -pad)
+	Health:SetPoint('BOTTOMLEFT', Power, 'TOPLEFT', 0, pad)
+	Health:SetPoint('BOTTOMRIGHT', Power, 'TOPRIGHT', 0, pad)
 	self.Health = Health
 
 	local name = CreateText(Health, unpack(ns.text.bar)) -- as the player's power text
-	Point(self, name, 'LEFT', 4, 0)
-	Justify(self, name, 'LEFT')
+	name:SetPoint('LEFT', 4, 0)
+	name:SetJustifyH('LEFT')
 	name:SetWordWrap(false)
 	self.NameText = name
 
 	local hp = CreateText(Health, 16, 'semibold')
-	Point(self, hp, 'RIGHT', -4, 0)
-	Justify(self, hp, 'RIGHT')
+	hp:SetPoint('RIGHT', -4, 0)
+	hp:SetJustifyH('RIGHT')
 	Health.Text = hp
-	Point(self, name, 'RIGHT', hp, 'LEFT', -6, 0) -- up to the health text
+	name:SetPoint('RIGHT', hp, 'LEFT', -6, 0) -- up to the health text
 
 end
 
--- Target of target and pet: a vertical health bar as wide as the power bar
--- is tall and as tall as the health bar, inside a 1px border, no text.
--- Top-aligned with the target and player frames, so the health bars line up.
+-- Pet: a vertical health bar as wide as a thin bar is tall and as tall as
+-- the old unit frame health bar, inside a 1px border, no text.
 -- Party pets: as wide as the party power bar is tall, as tall as the party
 -- frame.
 local function LayoutSmall(self, partyPet)
@@ -429,8 +386,7 @@ end
 -- fold with one diagonal row of pixels, both ends included. Tank, healer
 -- and damage each have a colour; no role shows nothing. Same place and
 -- size on every party and raid frame: it covers the power bar's start, or
--- the health bar's in large raids, which have no power bar. Target of target (mirrored) has it in the
--- bottom-right corner, over its health bar.
+-- the health bar's in large raids, which have no power bar.
 -- oUF's GroupRoleIndicator with our own update: oUF brings the events and
 -- refreshes when the header hands the frame a new unit.
 local function UpdateRole(self)
@@ -446,15 +402,15 @@ local function UpdateRole(self)
 end
 
 -- A right triangle with its right angle in the frame's bottom-left corner
--- (bottom-right when mirrored): a square with the opposite top vertex moved
+-- (bottom-right with `right`): a square with the opposite top vertex moved
 -- down onto the bottom one. `side` is in whole pixels.
-local function Triangle(self, corner, sublevel, side)
+local function Triangle(self, corner, sublevel, side, right)
 	local tri = corner:CreateTexture(nil, 'ARTWORK', nil, sublevel)
 	side = Pixels(self, side)
-	Point(self, tri, 'BOTTOMLEFT')
+	tri:SetPoint(right and 'BOTTOMRIGHT' or 'BOTTOMLEFT')
 	tri:SetSize(side, side)
 	tri:SetColorTexture(1, 1, 1)
-	if self.mirrored then
+	if right then
 		tri:SetVertexOffset(UPPER_LEFT_VERTEX or 1, 0, -side)
 	else
 		tri:SetVertexOffset(UPPER_RIGHT_VERTEX or 3, 0, -side)
@@ -462,24 +418,57 @@ local function Triangle(self, corner, sublevel, side)
 	return tri
 end
 
-local function AddRoleCorner(self)
+-- The folded corner, legs `side` pixels, inside the frame's border in its
+-- bottom-left (or bottom-right) corner; hidden until coloured.
+local function CreateCorner(self, side, right)
 	local pad = Pixels(self, PADDING)
-	local side = math.max(1, ns.PixelCount(self, PARTY_POWER_HEIGHT)) -- pixels
+	local point = right and 'BOTTOMRIGHT' or 'BOTTOMLEFT'
 	local corner = CreateFrame('Frame', nil, self)
-	Point(self, corner, 'BOTTOMLEFT', pad, pad)
+	corner:SetPoint(point, right and -pad or pad, pad)
 	corner:SetSize(Pixels(self, side + 1), Pixels(self, side + 1))
 	-- Over the bars, their prediction bars and lifted text.
 	corner:SetFrameLevel(self:GetFrameLevel() + 10)
 	corner:Hide()
 
-	local edge = Triangle(self, corner, 0, side + 1)
+	local edge = Triangle(self, corner, 0, side + 1, right)
 	edge:SetVertexColor(unpack(ns.colors.BACKDROP))
-	corner.fill = Triangle(self, corner, 1, side)
+	corner.fill = Triangle(self, corner, 1, side, right)
+	return corner
+end
 
+local function AddRoleCorner(self)
+	local side = math.max(1, ns.PixelCount(self, PARTY_POWER_HEIGHT)) -- pixels
+	local corner = CreateCorner(self, side)
 	corner.Override = UpdateRole
 	self.GroupRoleIndicator = corner
 	-- oUF listens for PLAYER_ROLES_ASSIGNED only; roles also change with the roster.
 	self:RegisterEvent('GROUP_ROSTER_UPDATE', UpdateRole, true)
+end
+
+-- Target: the role of whoever it targets (a tank's "who has it"), as a
+-- folded corner over the end of the power bar, as tall as it. Nothing when
+-- the target targets no one, someone without a role, or when the role is
+-- hidden. Replaces a target of target frame.
+local function UpdateTargetRole(self)
+	local corner = self.TargetRole
+	local exists = UnitExists('targettarget')
+	local role = ns.IsKnown(exists) and exists and UnitGroupRolesAssigned('targettarget')
+	local color = ns.IsKnown(role) and ns.colors.role[role]
+	if color then
+		corner.fill:SetVertexColor(color:GetRGB())
+		corner:Show()
+	else
+		corner:Hide()
+	end
+end
+
+local function AddTargetRole(self)
+	local _, power = ns.layout.PlayerPixels(self) -- the target's power bar height
+	self.TargetRole = CreateCorner(self, power, true)
+	self:RegisterEvent('UNIT_TARGET', UpdateTargetRole) -- the target changed its target
+	self:RegisterEvent('PLAYER_TARGET_CHANGED', UpdateTargetRole, true)
+	self:RegisterEvent('GROUP_ROSTER_UPDATE', UpdateTargetRole, true)
+	self:RegisterEvent('PLAYER_ROLES_ASSIGNED', UpdateTargetRole, true)
 end
 
 -- Predictions, both oUF sub-widgets resolved by the client (secret-safe):
@@ -515,10 +504,9 @@ local function AddPredictions(self)
 	local heal = CreateFrame('StatusBar', nil, Health)
 	heal:SetStatusBarTexture(TEXTURE)
 	heal:SetStatusBarColor(unpack(HEAL_COLOR))
-	heal:SetReverseFill(self.mirrored == true)
-	Point(self, heal, 'TOP', Health, 'TOP')
-	Point(self, heal, 'BOTTOM', Health, 'BOTTOM')
-	Point(self, heal, 'LEFT', Health:GetStatusBarTexture(), 'RIGHT')
+	heal:SetPoint('TOP', Health, 'TOP')
+	heal:SetPoint('BOTTOM', Health, 'BOTTOM')
+	heal:SetPoint('LEFT', Health:GetStatusBarTexture(), 'RIGHT')
 	Health.HealingAll = heal
 	Health.incomingHealOverflow = 1 -- stop at the bar's end, not over the border
 
@@ -527,10 +515,9 @@ local function AddPredictions(self)
 	local absorb = CreateFrame('StatusBar', nil, Health)
 	absorb:SetStatusBarTexture(TEXTURE)
 	absorb:SetStatusBarColor(unpack(ABSORB_COLOR))
-	absorb:SetReverseFill(self.mirrored == true)
-	Point(self, absorb, 'TOP', Health, 'TOP')
-	Point(self, absorb, 'BOTTOM', Health, 'BOTTOM')
-	Point(self, absorb, 'LEFT', heal:GetStatusBarTexture(), 'RIGHT')
+	absorb:SetPoint('TOP', Health, 'TOP')
+	absorb:SetPoint('BOTTOM', Health, 'BOTTOM')
+	absorb:SetPoint('LEFT', heal:GetStatusBarTexture(), 'RIGHT')
 	Health.DamageAbsorb = absorb
 	-- Only the room left after health and incoming heals, so the shield
 	-- never runs past the bar's end.
@@ -539,8 +526,8 @@ local function AddPredictions(self)
 
 	local over = absorb:CreateTexture(nil, 'OVERLAY')
 	over:SetColorTexture(unpack(OVER_ABSORB_COLOR))
-	Point(self, over, 'TOPRIGHT', Health, 'TOPRIGHT')
-	Point(self, over, 'BOTTOMRIGHT', Health, 'BOTTOMRIGHT')
+	over:SetPoint('TOPRIGHT', Health, 'TOPRIGHT')
+	over:SetPoint('BOTTOMRIGHT', Health, 'BOTTOMRIGHT')
 	over:SetWidth(Pixels(self, 1))
 	Health.OverDamageAbsorbIndicator = over
 
@@ -550,10 +537,10 @@ local function AddPredictions(self)
 	-- Grows back from the end of the power fill, over what will be spent.
 	local cost = CreateFrame('StatusBar', nil, Power)
 	cost:SetStatusBarTexture(TEXTURE)
-	cost:SetReverseFill(self.mirrored ~= true)
-	Point(self, cost, 'TOP', Power, 'TOP')
-	Point(self, cost, 'BOTTOM', Power, 'BOTTOM')
-	Point(self, cost, 'RIGHT', Power:GetStatusBarTexture(), 'RIGHT')
+	cost:SetReverseFill(true)
+	cost:SetPoint('TOP', Power, 'TOP')
+	cost:SetPoint('BOTTOM', Power, 'BOTTOM')
+	cost:SetPoint('RIGHT', Power:GetStatusBarTexture(), 'RIGHT')
 	Power.CostPrediction = cost
 
 	LiftText(Power)
@@ -595,8 +582,6 @@ local function RegisterClicks(frame)
 end
 
 local function Style(self, unit)
-	self.mirrored = IsMirrored(unit)
-
 	RegisterClicks(self)
 	self:SetScript('OnEnter', OnEnter)
 	self:SetScript('OnLeave', OnLeave)
@@ -607,7 +592,7 @@ local function Style(self, unit)
 	local parentName = parent and parent:GetName()
 	local raid = unit == 'raid' and parentName and RAID_KINDS[parentName:match('^miniuiRaid(%a+)') or '']
 	local partyPet = unit and unit:match('^partypet%d') ~= nil
-	local small = unit == 'targettarget' or unit == 'pet' or partyPet
+	local small = unit == 'pet' or partyPet
 	if party or raid then
 		LayoutParty(self, raid == 'large')
 		-- Out of range members fade.
@@ -617,21 +602,30 @@ local function Style(self, unit)
 		LayoutParty(self)
 	elseif small then
 		LayoutSmall(self, partyPet)
+	elseif unit == 'player' then
+		LayoutPlayer(self)
 	else
 		Layout(self)
 	end
 
 	self.Health.UpdateColor = UpdateHealthColor
 	-- Flat hostile/neutral colours.
-	self.Health.colorReaction = unit == 'target' or unit == 'targettarget' or boss
+	self.Health.colorReaction = unit == 'target' or boss
 
-	-- Roles; on target of target, to see who has aggro while off-tanking.
-	if party or raid or unit == 'targettarget' then
+	-- Roles.
+	if party or raid then
 		AddRoleCorner(self)
 	end
 
 	if small then
 		return
+	end
+
+	if unit == 'player' then
+		AddCastbar(self, true)
+	elseif unit == 'target' then
+		AddCastbar(self, false)
+		AddTargetRole(self)
 	end
 
 	-- Your DoTs' remaining damage (dotprediction.lua), before the bar's text
@@ -649,25 +643,23 @@ local function Style(self, unit)
 		self.Power.PostUpdateColor = PostUpdatePowerColor
 	end
 
-	local compact = party or boss or raid
+	if unit == 'player' then
+		self:Tag(self.Power.Text, '[perpp]')
+		return -- no other text, and no auras (yet)
+	end
+
 	local length = NAME_LENGTH[raid or (boss and 'boss') or (party and 'party')] or 22
-	self:Tag(self.NameText, ('[miniui:namecolor][miniui:name(%d)]'):format(length))
+	local name = ('[miniui:namecolor][miniui:name(%d)]'):format(length)
+	if unit == 'target' then
+		name = '[miniui:level<$ ]' .. name -- '??b Baron Rivendare'
+	end
+	self:Tag(self.NameText, name)
 	if self.Health.Text then
 		self:Tag(self.Health.Text, '[miniui:health]')
-	end
-	if not compact then
-		self:Tag(self.Power.Text, '[perpp]')
-		self:Tag(self.LevelText, '[miniui:level]')
 	end
 
 	if party or raid == 'small' then
 		ns.auras.AttachParty(self, self.Health)
-	end
-
-	if unit == 'target' then
-		ns.auras.AttachTarget(self)
-	elseif unit == 'player' then
-		ns.auras.AttachPlayer(self)
 	end
 end
 

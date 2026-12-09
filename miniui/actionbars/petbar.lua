@@ -1,7 +1,9 @@
 local _, ns = ...
 
--- Pet bar and leave-vehicle button, below the cooldown timeline under action
--- bar 1 (actionbars/cooldowns.lua; 1px gaps), shown only
+-- Pet bar and leave-vehicle button, at the bottom of the stack under action
+-- bar 1: below the cooldown timeline (actionbars/cooldowns.lua), the
+-- target frame and its cast bar's room (unitframes/spawn.lua, style.lua),
+-- 1px gaps, shown only
 -- when needed. Vehicle, possess and override abilities don't need a bar of
 -- their own: bar 1 pages to them (actionbars/actionbars.lua).
 --
@@ -123,9 +125,12 @@ RegisterStateDriver(leave, 'visibility', '[canexitvehicle] show; hide')
 
 local function Layout()
 	local px = ns.Pixels(petbar, 1)
-	-- Clear of the cooldown timeline, which isn't protected, so it's skipped
-	-- by offset rather than anchored to.
-	local top = -(ns.layout.gap + ns.layout.CooldownPixels(petbar) + ns.layout.gap) * px
+	-- Clear of the cooldown timeline, the target frame and its cast bar,
+	-- skipped by offset rather than anchored to (the timeline isn't
+	-- protected, and the cast bar comes and goes).
+	local gap = ns.layout.gap
+	local top = -(ns.layout.buttonSpacing + ns.layout.CooldownPixels(petbar) + gap + ns.layout.TargetPixels(petbar)
+		+ gap + ns.layout.CastPixels(petbar) + gap) * px
 	local width = ns.layout.MainPixels(petbar)
 	local spacing = ns.layout.buttonSpacing
 
@@ -146,7 +151,7 @@ local function Layout()
 		x = x + w + spacing
 	end
 
-	-- Leave button: full action button size, under the timeline's left end.
+	-- Leave button: full action button size, at the pet bar's left end.
 	local buttonSize = ns.layout.ButtonPixels(leave)
 	leave:SetSize(buttonSize * px, buttonSize * px)
 	leave:ClearAllPoints()

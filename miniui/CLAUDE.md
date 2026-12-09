@@ -37,8 +37,9 @@ Blizzard_GamepadActionBars ("Camelot").
   minimap's side (and the chat's and damage meter's height) is
   `ns.layout.meterRows` meter bars (`MeterPixels`); the meter's width takes
   up the difference.
-  The cast bar height is health minus power minus 1px, so frames line up with
-  the bars.
+  Player strip, bar 1, cooldown timeline and target stack in one column
+  under the screen centre, all bar 1's width (`MainPixels`). Player, bar 1
+  and timeline share borders; the target sits 1px below.
 
 ## Hard-won rules
 

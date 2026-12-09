@@ -1,6 +1,8 @@
 local _, ns = ...
 
--- Action bars 1-3. Bar 1 is a 6x2 grid below the screen centre, with the
+-- Action bars 1-3. Bar 1 is a 6x2 grid of wide buttons below the screen
+-- centre, a little smaller each way than bars 2 and 3's
+-- (ns.layout.MainButtonPixels), with the
 -- player and target frames hung off its sides (see unitframes/spawn.lua).
 -- Bars 2 and 3 are single rows of 12 either side of the XP and reputation
 -- bars' column at the bottom centre (statusbars/statusbars.lua),
@@ -30,7 +32,7 @@ local NUM = 12 -- buttons per bar
 -- action slots, the same ones Blizzard's bars 2 and 3 use, and take those
 -- bars' keybinds.
 local BARS = {
-	{ side = 'CENTER', columns = ns.layout.mainColumns, binding = 'ACTIONBUTTON', paging = true }, -- actions 1-12, paged
+	{ side = 'CENTER', columns = ns.layout.mainColumns, binding = 'ACTIONBUTTON', paging = true, wide = true, main = true }, -- actions 1-12, paged
 	{ side = 'LEFT', columns = 12, binding = 'MULTIACTIONBAR1BUTTON', offset = 60, wide = true, blizzard = 'MultiBarBottomLeft' }, -- bar 2 (bottom left): 61-72
 	{ side = 'RIGHT', columns = 12, binding = 'MULTIACTIONBAR2BUTTON', offset = 48, wide = true, blizzard = 'MultiBarBottomRight' }, -- bar 3 (bottom right): 49-60
 }
@@ -307,8 +309,11 @@ local function Layout()
 		local frame = def.frame
 		local columns = def.columns
 		local rows = math.ceil(NUM / columns)
-		local width = ns.layout.GridPixels(bar, columns)
-		local tall = def.wide and short or size
+		local wide, tall = size, def.wide and short or size
+		if def.main then
+			wide, tall = ns.layout.MainButtonPixels(bar)
+		end
+		local width = columns * wide + (columns - 1) * spacing
 		local height = rows * tall + (rows - 1) * spacing
 		frame:SetSize(width * px, height * px)
 		frame:ClearAllPoints()
@@ -328,11 +333,11 @@ local function Layout()
 		for i, button in ipairs(def.buttons) do
 			local col = (i - 1) % columns
 			local row = math.floor((i - 1) / columns)
-			button:SetSize(size * px, tall * px)
+			button:SetSize(wide * px, tall * px)
 			button:ClearAllPoints()
-			button:SetPoint('TOPLEFT', frame, 'TOPLEFT', col * (size + spacing) * px, -row * (tall + spacing) * px)
+			button:SetPoint('TOPLEFT', frame, 'TOPLEFT', col * (wide + spacing) * px, -row * (tall + spacing) * px)
 			if def.wide then
-				ns.CropWideIcon(button, size, tall)
+				ns.CropWideIcon(button, wide, tall)
 			end
 		end
 	end

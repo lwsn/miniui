@@ -1,11 +1,12 @@
 local _, ns = ...
 
--- Combo points as a row of wide segments spanning action bar 1, just above it.
+-- Combo points as a row of wide segments spanning action bar 1, just above
+-- the player strip that sits on top of it (unitframes/spawn.lua).
 -- One dot per possible point, lit up to the current count; hidden while you
--- have none.
+-- have none. As tall as the player's health bar, border included; dots share
+-- their 1px border, like the action buttons.
 
-local SIZE = 10 -- UI units tall, border included; width fills the bar
-local GAP = 1 -- physical pixels between dots
+local GAP = ns.layout.buttonSpacing -- -1: neighbours share their border
 local MAX = 10
 
 local COLOR = { 0.75, 0.35, 0.15 } -- muted orange-red, clear of energy's yellow
@@ -34,13 +35,15 @@ local shown = 0 -- number of dots laid out
 local function Layout(count)
 	shown = count
 	local px = ns.Pixels(holder, 1)
-	local height = math.max(3, math.floor(SIZE / px + 0.5))
+	local _, health = ns.layout.PlayerPixels(holder)
+	local height = health + 2
 	local barWidth = ns.layout.MainPixels(holder)
 	local width, extra = ns.SplitPixels(barWidth, count, GAP)
 
 	holder:SetSize(barWidth * px, height * px)
 	holder:ClearAllPoints()
-	holder:SetPoint('BOTTOMLEFT', ns.actionbar, 'TOPLEFT', 0, ns.layout.gap * px)
+	local above = ns.layout.buttonSpacing + ns.layout.PlayerPixels(holder) + ns.layout.gap
+	holder:SetPoint('BOTTOMLEFT', ns.actionbar, 'TOPLEFT', 0, above * px)
 
 	local x = 0
 	for i, dot in ipairs(dots) do

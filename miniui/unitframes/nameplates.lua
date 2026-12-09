@@ -420,6 +420,11 @@ local function ScaleCVars()
 	if C_CVar.GetCVar('nameplateSelectedScale') ~= nil then
 		cvars.nameplateSelectedScale = TARGET_SCALE
 	end
+	-- On this client the self plate is Blizzard's personal resource display,
+	-- not a nameplate; the player strip above bar 1 replaces it.
+	if C_CVar.GetCVar('nameplateShowSelf') ~= nil then
+		cvars.nameplateShowSelf = 0
+	end
 	return cvars
 end
 

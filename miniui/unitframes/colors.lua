@@ -115,7 +115,7 @@ end
 -- Cast bar fill. Background and text are derived like power's.
 colors.cast = {
 	normal = CreateColor(0.42, 0.40, 0.52), -- muted slate, distinct from every power colour
-	locked = CreateColor(0.40, 0.40, 0.40), -- can't be interrupted
+	locked = CreateColor(0.26, 0.26, 0.26), -- can't be interrupted: dark grey, still clear of the background
 }
 
 -- Hand-tuned class colours where the automatic lift isn't enough. Used as is.
@@ -244,11 +244,10 @@ local CLASSIFICATION = {
 }
 
 -- '60', '60+', '61r+', '??b', coloured by difficulty (see DifficultyKey).
--- Fair (yellow) units are coloured only with colorFair; the unit frames leave
--- them uncoloured so the text keeps the power text colour set by
--- ApplyPowerColors and blends into the bar. A secret level comes back as is,
--- uncoloured.
-function colors.LevelText(unit, colorFair)
+-- Fair (yellow) units are coloured only with colorFair. With hideSameLevel,
+-- a plain unit at your own level gives nil (elites, rares and bosses still
+-- show). A secret level comes back as is, uncoloured.
+function colors.LevelText(unit, colorFair, hideSameLevel)
 	local level = UnitEffectiveLevel(unit)
 	if not ns.IsKnown(level) then
 		return level
@@ -263,6 +262,13 @@ function colors.LevelText(unit, colorFair)
 		suffix = CLASSIFICATION[classification] or ''
 	end
 
+	if hideSameLevel and suffix == '' then
+		local own = UnitEffectiveLevel('player')
+		if ns.IsKnown(own) and level == own then
+			return
+		end
+	end
+
 	local text = (level > 0 and level or '??') .. suffix
 	local key = colors.DifficultyKey(unit)
 	local hex = (colorFair or key ~= 'difficult') and colors.DifficultyHex(key)
@@ -272,7 +278,9 @@ function colors.LevelText(unit, colorFair)
 	return hex .. text .. '|r'
 end
 
+-- Before the target's name, coloured like it (fair included); left out for
+-- plain units at your own level.
 oUF.Tags.Methods['miniui:level'] = function(unit)
-	return colors.LevelText(unit)
+	return colors.LevelText(unit, true, true)
 end
 oUF.Tags.Events['miniui:level'] = 'UNIT_LEVEL PLAYER_LEVEL_UP UNIT_CLASSIFICATION_CHANGED UNIT_FACTION'

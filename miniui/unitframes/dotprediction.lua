@@ -115,13 +115,8 @@ function ns.unitframes.AddDoTPrediction(self)
 	bar:SetStatusBarColor(unpack(COLOR))
 	bar:SetPoint('TOP', Health, 'TOP')
 	bar:SetPoint('BOTTOM', Health, 'BOTTOM')
-	if self.mirrored then
-		bar:SetPoint('LEFT', fill, 'LEFT')
-		bar:SetReverseFill(false)
-	else
-		bar:SetPoint('RIGHT', fill, 'RIGHT')
-		bar:SetReverseFill(true)
-	end
+	bar:SetPoint('RIGHT', fill, 'RIGHT')
+	bar:SetReverseFill(true)
 	bar.__health = Health
 	self.DoTPrediction = bar
 end

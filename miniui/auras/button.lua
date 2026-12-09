@@ -9,8 +9,6 @@ local oUF = ns.oUF
 -- their black edge. Instead of
 -- a cooldown swirl, a translucent dark bar grows over the icon as the aura's
 -- time passes. Outlined text on the icon: stack count left, timer right.
--- options.mirrored flips all of it: the bar fills from the left and the
--- texts swap sides, as on mirrored unit frames.
 
 ns.auras = {
 	WIDTH = 32, -- UI units, snapped to whole pixels per container
@@ -66,7 +64,7 @@ ns.auras.durationFormatter = durationFormatter -- also the wide action buttons' 
 
 -- Button initializer, shared by unit frame and standalone containers.
 -- Signature matches oUF's CreateButton override: (element, options, button).
--- Options used: width, height, mirrored, overlap, edgeColor, dispelBorder,
+-- Options used: width, height, overlap, edgeColor, dispelBorder,
 -- cancelButton, disableMouse, noText (no timer or stack count).
 function ns.auras.InitButton(element, options, button)
 	local width, height = options.width, options.height
@@ -137,13 +135,13 @@ function ns.auras.InitButton(element, options, button)
 	button.Icon = icon
 	button:SetIcon(icon)
 
-	-- Time passed, filling in from the right (left when mirrored), so the
+	-- Time passed, filling in from the right, so the
 	-- bright part drains toward the other side. The range must be set before
 	-- the binding, or the client drops it.
 	local elapsed = CreateFrame('StatusBar', nil, button)
 	elapsed:SetAllPoints(icon)
 	elapsed:SetMinMaxValues(0, 1)
-	elapsed:SetReverseFill(not options.mirrored)
+	elapsed:SetReverseFill(true)
 	elapsed:SetStatusBarTexture(ns.media.texture)
 	elapsed:SetStatusBarColor(unpack(ns.colors.ELAPSED)) -- the part of the icon whose time has passed
 	button.Elapsed = elapsed
@@ -163,9 +161,6 @@ function ns.auras.InitButton(element, options, button)
 
 	local duration = ns.CreateText(overlay, 10, 'semibold', 'OUTLINE')
 	local timeSide, countSide = 'RIGHT', 'LEFT'
-	if options.mirrored then
-		timeSide, countSide = countSide, timeSide
-	end
 	-- Both texts reach 1px past the icon onto the ring, offsetting the font's
 	-- built-in side bearing so the digits sit close to the edge.
 	local function Out(side) return side == 'LEFT' and -px or px end

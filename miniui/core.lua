@@ -81,9 +81,9 @@ ns.layout = {
 	-- Action bar 1's columns. Its width is shared by the unit frames, the
 	-- minimap and the pet bar.
 	mainColumns = 6,
-	-- Aura columns above the player and target frames: debuffs on the side
-	-- next to bar 1, buffs on the outer side (unitframes/auras.lua). The unit
-	-- frames widen to fit both.
+	-- Aura columns that sat above the player and target frames (debuffs on
+	-- the side next to bar 1, buffs outside; unitframes/auras.lua). Not
+	-- attached in the stacked layout for now; still sizes UnitFramePixels.
 	auraColumns = {
 		player = { buffs = 4, debuffs = 2 },
 		target = { buffs = 3, debuffs = 3 },
@@ -125,17 +125,26 @@ function ns.layout.GridPixels(frame, count)
 	return count * ns.layout.ButtonPixels(frame) + (count - 1) * ns.layout.buttonSpacing
 end
 
--- Action bar 1's width in pixels.
-function ns.layout.MainPixels(frame)
-	return ns.layout.GridPixels(frame, ns.layout.mainColumns)
+-- Action bar 1's buttons, width and height in pixels: wide buttons
+-- mainButtonShrink pixels narrower and shorter than the others.
+ns.layout.mainButtonShrink = 2
+
+function ns.layout.MainButtonPixels(frame)
+	local shrink = ns.layout.mainButtonShrink
+	return ns.layout.ButtonPixels(frame) - shrink, ns.layout.WideButtonPixels(frame) - shrink
 end
 
--- Cooldown timeline below bar 1 (actionbars/cooldowns.lua): icon height in
--- UI units. Its pixel height, border included, is CooldownPixels.
-ns.layout.cooldownHeight = 23
+-- Action bar 1's width in pixels.
+function ns.layout.MainPixels(frame)
+	local columns = ns.layout.mainColumns
+	return columns * ns.layout.MainButtonPixels(frame) + (columns - 1) * ns.layout.buttonSpacing
+end
 
+-- Cooldown timeline below bar 1 (actionbars/cooldowns.lua): its height in
+-- pixels, border included, and its square icons' side: one bar 1 row.
 function ns.layout.CooldownPixels(frame)
-	return math.max(1, math.floor(ns.layout.cooldownHeight / ns.Pixels(frame, 1) + 0.5)) + 2
+	local _, tall = ns.layout.MainButtonPixels(frame)
+	return tall
 end
 
 -- The damage meter's window is as tall as the minimap and the chat: a whole
@@ -166,10 +175,37 @@ function ns.layout.WideButtonPixels(frame)
 	return ns.layout.BarPixels(frame) + 2
 end
 
--- Player and target frame width in pixels: action bar 1's width, or wider if
--- either frame's aura columns need it: icons within a block share their 1px
--- edge, and the buff and debuff blocks are at least 1px apart. Both frames
--- share it so they stay symmetrical.
+-- The player strip (unitframes/style.lua), in pixels: total height, border
+-- included; the health bar's height; the power bar's, as tall as a bar 1
+-- button's icon (so a bar 1 row, border included). Health is as tall as
+-- the additional power that splits the power bar (its bottom half, the
+-- smaller one when odd, below a 1px divider), and so is the target's power.
+function ns.layout.PlayerPixels(frame)
+	local _, button = ns.layout.MainButtonPixels(frame)
+	local power = button - 2
+	local health = math.max(1, math.floor((power - 1) / 2))
+	return 1 + health + 1 + power + 1, health, power
+end
+
+-- Player and target cast bars (unitframes/style.lua): height in pixels,
+-- border included, one bar 1 row.
+function ns.layout.CastPixels(frame)
+	local _, tall = ns.layout.MainButtonPixels(frame)
+	return tall
+end
+
+-- The target frame's height in pixels: a health bar as tall as the player's
+-- power bar (a bar 1 button's icon), a power bar as thin as the player's
+-- health bar, inside a 1px border and divider (unitframes/style.lua).
+function ns.layout.TargetPixels(frame)
+	local _, health, power = ns.layout.PlayerPixels(frame)
+	return power + health + 3
+end
+
+-- Side column width in pixels (raid columns; party and boss offsets): action
+-- bar 1's width, or wider if the aura columns that used to sit above the
+-- player and target frames would need it. Kept from the old side-by-side
+-- layout until the side columns are redone.
 function ns.layout.UnitFramePixels(frame)
 	local aura = math.max(1, math.floor(ns.auras.WIDTH / ns.Pixels(frame, 1) + 0.5))
 	local width = ns.layout.MainPixels(frame)

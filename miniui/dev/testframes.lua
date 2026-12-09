@@ -77,7 +77,6 @@ local function MockFrame(parent, row, column)
 	local pct = column.pct
 	local cell = CreateFrame('Frame', nil, parent)
 	ns.unitframes.Layout(cell)
-	cell.Castbar:Hide() -- hangs below the frame, into the next grid row
 
 	local health = cell.Health
 	health:SetMinMaxValues(0, 100)
@@ -98,7 +97,6 @@ local function MockFrame(parent, row, column)
 	cell.Power:SetMinMaxValues(0, 100)
 	cell.Power:SetValue(pct)
 	cell.Power:SetStatusBarColor(power:GetRGB())
-	cell.Power.Text:SetText(pct)
 	ns.unitframes.ApplyPowerColors(cell.Power, power:GetRGB())
 
 	cell.NameText:SetText(row.name)
