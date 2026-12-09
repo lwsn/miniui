@@ -9,6 +9,11 @@
 -- Left alone: trinkets (Pawn can't value on-use and proc effects), shirt and
 -- tabard, slots where nothing owned has a value, and unbound bind-on-equip
 -- items (equipping would bind them).
+--
+-- Locked slots are left alone too: their item isn't moved or replaced, so a
+-- refreshed set keeps what it had there. Locks belong to a set; like
+-- Blizzard's "Ignore This Slot", they're set from a slot's gear popout while
+-- the set is selected in the equipment manager.
 
 local function Print(...)
 	print('|cff9a9a9aPawnSets:|r', ...)
@@ -38,6 +43,31 @@ local SKIP_TYPES = {
 
 local MAIN_TYPES = { INVTYPE_WEAPON = true, INVTYPE_WEAPONMAINHAND = true, INVTYPE_RANGED = true, INVTYPE_RANGEDRIGHT = true }
 local OFF_TYPES = { INVTYPE_WEAPONOFFHAND = true, INVTYPE_SHIELD = true, INVTYPE_HOLDABLE = true }
+
+-- Locked slots of an equipment set (slot -> true), by set ID. Saved per
+-- character.
+local NO_LOCKS = {}
+local function Locks(setID, create)
+	PawnSetsSetLocks = PawnSetsSetLocks or {}
+	if not setID then return NO_LOCKS end
+	local locks = PawnSetsSetLocks[setID]
+	if not locks and create then
+		locks = {}
+		PawnSetsSetLocks[setID] = locks
+	end
+	return locks or NO_LOCKS
+end
+
+-- Blizzard's localized slot names.
+local SLOT_LABELS = {
+	[1] = HEADSLOT, [2] = NECKSLOT, [3] = SHOULDERSLOT, [5] = CHESTSLOT, [6] = WAISTSLOT,
+	[7] = LEGSSLOT, [8] = FEETSLOT, [9] = WRISTSLOT, [10] = HANDSSLOT, [11] = FINGER0SLOT,
+	[12] = FINGER1SLOT, [15] = BACKSLOT, [16] = MAINHANDSLOT, [17] = SECONDARYHANDSLOT,
+	[18] = RANGEDSLOT,
+}
+
+local LOCKABLE = {}
+for _, slot in ipairs(ORDER) do LOCKABLE[slot] = true end
 
 local function PawnReady()
 	-- Pawn is a dependency, but it builds its scales after loading.
@@ -93,10 +123,11 @@ end
 
 -- Candidates -------------------------------------------------------------------
 
--- Scores every equippable item worn or in the bags. Returns the candidates
--- and how many items weren't cached yet.
-local function Collect(scaleName)
-	local list, missing = {}, 0
+-- Scores every equippable item worn or in the bags. Returns the candidates,
+-- how many items weren't cached yet, and the items in locked slots
+-- (slot -> item; nothing for an empty one).
+local function Collect(scaleName, locks)
+	local list, missing, held = {}, 0, {}
 	local level = UnitLevel('player')
 
 	local function Consider(loc, link, equippedSlot)
@@ -130,7 +161,19 @@ local function Collect(scaleName)
 
 	for slot = 1, 19 do
 		local loc = EquipLocation(slot)
-		if loc then Consider(loc, GetInventoryItemLink('player', slot), slot) end
+		local link = loc and GetInventoryItemLink('player', slot)
+		if not loc then
+			-- empty
+		elseif locks[slot] then
+			local invType = link and select(9, GetItemInfo(link))
+			if link and not invType then
+				missing = missing + 1
+				C_Item.RequestLoadItemDataByID(link)
+			end
+			held[slot] = { guid = C_Item.GetItemGUID(loc), itemID = C_Item.GetItemID(loc), invType = invType }
+		else
+			Consider(loc, link, slot)
+		end
 	end
 	for bag = 0, NUM_BAGS do
 		for index = 1, GetContainerNumSlots(bag) or 0 do
@@ -140,7 +183,7 @@ local function Collect(scaleName)
 			end
 		end
 	end
-	return list, missing
+	return list, missing, held
 end
 
 -- An item's score in a given slot, nudged up if it's already there.
@@ -157,8 +200,9 @@ local function BestFor(items, slot)
 	return best
 end
 
--- Slot -> chosen item, for slots that have a scored candidate.
-local function Plan(scaleName, list)
+-- Slot -> chosen item, for unlocked slots that have a scored candidate.
+-- Picks must fit with the items held in locked slots.
+local function Plan(scaleName, list, held, locks)
 	local plan = {}
 	local bySlot, rings, mains, offs, twos = {}, {}, {}, {}, {}
 	local dualWield = CanDualWield and CanDualWield()
@@ -180,10 +224,23 @@ local function Plan(scaleName, list)
 	end
 
 	for slot, items in pairs(bySlot) do
-		plan[slot] = BestFor(items, slot)
+		if not locks[slot] then plan[slot] = BestFor(items, slot) end
 	end
 
-	-- Rings: the best pair, kept on the fingers they're already on.
+	-- Rings: the best pair, kept on the fingers they're already on. With one
+	-- finger locked, the best ring that goes with the one held there.
+	if locks[RING1] or locks[RING2] then
+		if not (locks[RING1] and locks[RING2]) then
+			local free = locks[RING1] and RING2 or RING1
+			local other = held[locks[RING1] and RING1 or RING2]
+			local best
+			for _, ring in ipairs(rings) do
+				if Compatible(ring, other) and (not best or Score(ring, free) > Score(best, free)) then best = ring end
+			end
+			plan[free] = best
+		end
+		rings = {}
+	end
 	local bestA, bestB, bestScore
 	for i, a in ipairs(rings) do
 		local alone = math.max(Score(a, RING1), Score(a, RING2))
@@ -208,6 +265,26 @@ local function Plan(scaleName, list)
 	end
 
 	-- Weapons: the best two-hander against the best main hand + off hand.
+	-- A locked main hand keeps its weapon (and a two-hander there blocks the
+	-- off hand); a locked off hand keeps its item, and two-handers only fit
+	-- if it's empty.
+	local lockMain, lockOff = locks[MAINHAND], locks[OFFHAND]
+	local heldMain, heldOff = held[MAINHAND], held[OFFHAND]
+	if lockMain and lockOff then return plan end
+	if lockMain then
+		if heldMain and heldMain.invType == 'INVTYPE_2HWEAPON' then return plan end
+		local best
+		for _, off in ipairs(offs) do
+			if Compatible(heldMain, off) and (not best or Score(off, OFFHAND) > Score(best, OFFHAND)) then best = off end
+		end
+		plan[OFFHAND] = best
+		return plan
+	end
+	if lockOff then
+		if heldOff then twos = {} end
+		offs = {}
+	end
+
 	local scale = PawnCommon and PawnCommon.Scales and PawnCommon.Scales[scaleName] or {}
 	local bestTwo, twoScore
 	for _, item in ipairs(twos) do
@@ -216,12 +293,14 @@ local function Plan(scaleName, list)
 	end
 	local bestMain, bestOff, oneScore
 	for _, main in ipairs(mains) do
-		local score = Score(main, MAINHAND)
-		if not oneScore or score > oneScore then bestMain, bestOff, oneScore = main, nil, score end
-		for _, off in ipairs(offs) do
-			if Compatible(main, off) then
-				local pair = score + Score(off, OFFHAND)
-				if pair > oneScore then bestMain, bestOff, oneScore = main, off, pair end
+		if Compatible(main, heldOff) then
+			local score = Score(main, MAINHAND)
+			if not oneScore or score > oneScore then bestMain, bestOff, oneScore = main, nil, score end
+			for _, off in ipairs(offs) do
+				if Compatible(main, off) then
+					local pair = score + Score(off, OFFHAND)
+					if pair > oneScore then bestMain, bestOff, oneScore = main, off, pair end
+				end
 			end
 		end
 	end
@@ -326,11 +405,12 @@ local function Run(scaleName)
 	if InCombatLockdown() then return Print("Can't swap gear in combat.") end
 	if not PawnCommon.Scales[scaleName] then return Print('No Pawn scale ' .. tostring(scaleName) .. '.') end
 
-	local list, missing = Collect(scaleName)
+	local locks = Locks(C_EquipmentSet.GetEquipmentSetID(SetName(scaleName)))
+	local list, missing, held = Collect(scaleName, locks)
 	if missing > 0 then
 		return Print(missing .. ' items are still loading; try again in a moment.')
 	end
-	local plan = Plan(scaleName, list)
+	local plan = Plan(scaleName, list, held, locks)
 
 	local changed = 0
 	for _, slot in ipairs(ORDER) do
@@ -339,6 +419,22 @@ local function Run(scaleName)
 			changed = changed + 1
 			local old = GetInventoryItemLink('player', slot)
 			Print((old and (old .. ' -> ') or '') .. want.link)
+		end
+	end
+
+	-- What the locks held back: the plan without them, for locked slots,
+	-- leaving out items the locked plan uses elsewhere anyway.
+	if next(locks) then
+		local free = Plan(scaleName, Collect(scaleName, {}), {}, {})
+		local used = {}
+		for _, item in pairs(plan) do used[item.guid] = true end
+		for _, slot in ipairs(ORDER) do
+			local want = free[slot]
+			if locks[slot] and want and GUIDAt(slot) ~= want.guid and not used[want.guid] then
+				local old = GetInventoryItemLink('player', slot)
+				Print('Locked ' .. (SLOT_LABELS[slot] or slot) .. ': kept ' .. (old or 'empty slot')
+					.. ' over ' .. want.link)
+			end
 		end
 	end
 
@@ -525,11 +621,161 @@ local function AttachRows()
 	return true
 end
 
+-- Slot locks ----------------------------------------------------------------------
+
+-- Like Blizzard's ignore slot: a big mark over locked slots, and the same
+-- undo icon for taking it off.
+local LOCK_TEXTURE = [[Interface\PetBattles\PetBattle-LockIcon]]
+local UNLOCK_TEXTURE = [[Interface\PaperDollInfoFrame\UI-GearManager-Undo]]
+
+local SLOT_BUTTONS = {
+	'Head', 'Neck', 'Shoulder', 'Back', 'Chest', 'Wrist', 'Hands', 'Waist', 'Legs', 'Feet',
+	'Finger0', 'Finger1', 'MainHand', 'SecondaryHand', 'Ranged',
+}
+local slotButtons -- slot -> character frame button
+
+-- The scale set selected in the equipment manager, whose locks are shown.
+local function SelectedSet()
+	local pane = PaperDollFrame and PaperDollFrame.EquipmentManagerPane
+	local setID = pane and pane:IsVisible() and pane.selectedSetID
+	local name = setID and C_EquipmentSet.GetEquipmentSetInfo(setID)
+	if name and ScaleNamed(name) then return setID end
+end
+
+local function UpdateSlotLocks()
+	local locks = Locks(SelectedSet())
+	for slot, button in pairs(slotButtons) do
+		if not button.pawnSetsLock then
+			local lock = button:CreateTexture(nil, 'OVERLAY', nil, 7)
+			lock:SetPoint('TOPLEFT', 4, -4)
+			lock:SetPoint('BOTTOMRIGHT', -4, 4)
+			lock:SetTexture(LOCK_TEXTURE)
+			lock:SetAlpha(0.8)
+			button.pawnSetsLock = lock
+		end
+		button.pawnSetsLock:SetShown(locks[slot] == true)
+	end
+end
+
+-- The popout's entry: Blizzard's flyout lists items by location number, with
+-- special numbers (at or above EQUIPMENTFLYOUT_FIRST_SPECIAL_LOCATION) for
+-- "Place in Bags" and "Ignore This Slot". The lock takes its own number above
+-- those, goes in after them, and is drawn and clicked by our hooks; clicks on
+-- anything else go to Blizzard's handler as before.
+local LOCK_LOCATION = 0x100000000
+
+local function ShowLockTooltip(button)
+	local slot = EquipmentFlyoutFrame.button and EquipmentFlyoutFrame.button:GetID()
+	local setID = SelectedSet()
+	GameTooltip:SetOwner(button, 'ANCHOR_RIGHT', 6, -6)
+	GameTooltip:SetText(slot and Locks(setID)[slot] and 'Unlock Slot' or 'Lock Slot', 1, 1, 1)
+	local name = setID and C_EquipmentSet.GetEquipmentSetInfo(setID)
+	GameTooltip:AddLine("Updating '" .. (name or '?') .. "' with best gear leaves locked slots alone.", nil, nil, nil, true)
+	GameTooltip:Show()
+end
+
+local function DisplayLock(button)
+	local slot = EquipmentFlyoutFrame.button and EquipmentFlyoutFrame.button:GetID()
+	SetItemButtonTexture(button, slot and Locks(SelectedSet())[slot] and UNLOCK_TEXTURE or LOCK_TEXTURE)
+	SetItemButtonCount(button, nil)
+	if SetItemButtonQuality then SetItemButtonQuality(button, 0) end
+	-- Blizzard calls UpdateTooltip without the button.
+	button.pawnSetsTooltip = button.pawnSetsTooltip or function() ShowLockTooltip(button) end
+	button.UpdateTooltip = button.pawnSetsTooltip
+	if button:IsMouseOver() then ShowLockTooltip(button) end
+end
+
+-- Wraps a slot parent's flyout settings: the lock entry goes after the
+-- special entries, and clicking it toggles the lock.
+local function WrapFlyoutSettings(settings)
+	if not settings or settings.pawnSetsWrapped then return end
+	settings.pawnSetsWrapped = true
+
+	local postGetItems = settings.postGetItemsFunc
+	settings.postGetItemsFunc = function(itemSlotButton, items, numItems)
+		if postGetItems then numItems = postGetItems(itemSlotButton, items, numItems) end
+		local slot = itemSlotButton:GetID()
+		if slotButtons[slot] ~= itemSlotButton or not SelectedSet() then return numItems end
+		local at = 1
+		while items[at] and items[at] >= EQUIPMENTFLYOUT_FIRST_SPECIAL_LOCATION do at = at + 1 end
+		table.insert(items, at, LOCK_LOCATION)
+		return numItems + 1
+	end
+
+	local onClick = settings.onClickFunc
+	settings.onClickFunc = function(button, ...)
+		if button.location ~= LOCK_LOCATION then
+			if onClick then return onClick(button, ...) end
+			return
+		end
+		local slot = EquipmentFlyoutFrame.button and EquipmentFlyoutFrame.button:GetID()
+		local setID = SelectedSet()
+		if not slot or not LOCKABLE[slot] or not setID then return end
+		local locks = Locks(setID, true)
+		locks[slot] = not locks[slot] or nil
+		if not next(locks) then PawnSetsSetLocks[setID] = nil end
+		UpdateSlotLocks()
+		DisplayLock(button)
+	end
+end
+
+local function AttachLocks()
+	if not EquipmentFlyoutFrame or not EquipmentFlyout_DisplayButton
+		or not EQUIPMENTFLYOUT_FIRST_SPECIAL_LOCATION or not _G.CharacterHeadSlot then
+		return false
+	end
+	if slotButtons then return true end
+
+	slotButtons = {}
+	for _, name in ipairs(SLOT_BUTTONS) do
+		local button = _G['Character' .. name .. 'Slot']
+		local slot = button and button:GetID()
+		if slot and LOCKABLE[slot] then
+			slotButtons[slot] = button
+			WrapFlyoutSettings(button:GetParent().flyoutSettings)
+		end
+	end
+
+	UpdateSlotLocks()
+
+	-- Padlocks show while a scale set is selected: follow the selection
+	-- while the equipment manager is open.
+	local pane = PaperDollFrame and PaperDollFrame.EquipmentManagerPane
+	if pane then
+		local watcher = CreateFrame('Frame', nil, pane)
+		local shown = false
+		watcher:SetScript('OnUpdate', function()
+			local setID = pane.selectedSetID or false
+			if setID ~= shown then
+				shown = setID
+				UpdateSlotLocks()
+			end
+		end)
+		watcher:SetScript('OnHide', function()
+			shown = false
+			UpdateSlotLocks()
+		end)
+	end
+
+	-- A deleted set's ID can be reused by a new one; drop its locks.
+	if C_EquipmentSet.DeleteEquipmentSet then
+		hooksecurefunc(C_EquipmentSet, 'DeleteEquipmentSet', function(setID)
+			if PawnSetsSetLocks then PawnSetsSetLocks[setID] = nil end
+		end)
+	end
+
+	-- Blizzard draws nothing for a special number it doesn't know.
+	hooksecurefunc('EquipmentFlyout_DisplayButton', function(button)
+		if button.location == LOCK_LOCATION then DisplayLock(button) end
+	end)
+	return true
+end
+
 -- The character frame may load on demand; try at login and as addons load.
 local loader = CreateFrame('Frame')
 loader:RegisterEvent('PLAYER_LOGIN')
 loader:RegisterEvent('ADDON_LOADED')
 loader:SetScript('OnEvent', function(self)
-	local rows, popup = AttachRows(), AttachPopup()
-	if rows and popup then self:UnregisterAllEvents() end
+	local rows, popup, locks = AttachRows(), AttachPopup(), AttachLocks()
+	if rows and popup and locks then self:UnregisterAllEvents() end
 end)
