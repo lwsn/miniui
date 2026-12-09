@@ -109,9 +109,9 @@ end
 -- self.Power (no text) and self.NameText.
 local function Layout(self, headerSized)
 	local pad = Pixels(self, PADDING)
-	-- Power as thin as the player's health bar, no text; health takes the
-	-- rest of ns.layout.TargetPixels.
-	local _, powerPixels = ns.layout.PlayerPixels(self)
+	-- Power thin (ns.layout.ThinPixels), no text; health takes the rest of
+	-- ns.layout.TargetPixels.
+	local powerPixels = ns.layout.ThinPixels(self)
 	local powerHeight = Pixels(self, powerPixels)
 	-- As wide as action bar 1, in the stack below it (spawn.lua). Party
 	-- members are sized by their header's secure config instead, since they
@@ -169,9 +169,9 @@ local function PostUpdateAdditionalPower(element)
 	element:SetAlpha(UnitPowerPercent('player', Enum.PowerType.Mana, false, HIDE_WHEN_FULL))
 end
 
--- Player: a strip as wide as action bar 1. Health on top, as thin as the
--- additional power below, no text; a 1px divider; power, its percentage
--- centred (ns.layout.PlayerPixels).
+-- Player: a strip as wide as action bar 1. Health on top, as tall as power,
+-- no text; a 1px divider; power, its percentage centred
+-- (ns.layout.PlayerPixels).
 --
 -- Additional power (a druid's mana in cat and bear form) takes the power
 -- bar's bottom half behind its own 1px divider, no text. oUF enables it on
@@ -205,10 +205,10 @@ local function LayoutPlayer(self)
 	pp:SetJustifyH('CENTER')
 	Power.Text = pp -- coloured by ApplyPowerColors; lifted by AddPredictions
 
-	-- Bottom half (the smaller one when odd, as tall as health) over the
+	-- Bottom half (the smaller one when odd, ns.layout.ThinPixels) over the
 	-- power bar, above its cost prediction and below the lifted text (two
 	-- levels up).
-	local altPixels = healthPixels
+	local altPixels = ns.layout.ThinPixels(self)
 	local alt = CreateBar(Power)
 	alt:SetFrameLevel(Power:GetFrameLevel() + 2)
 	alt:SetPoint('BOTTOMLEFT')
@@ -407,7 +407,7 @@ local function UpdateTargetRole(self)
 end
 
 local function AddTargetRole(self)
-	local _, power = ns.layout.PlayerPixels(self) -- the target's power bar height
+	local power = ns.layout.ThinPixels(self) -- the target's power bar height
 	self.TargetRole = CreateCorner(self, power, true)
 	self:RegisterEvent('UNIT_TARGET', UpdateTargetRole) -- the target changed its target
 	self:RegisterEvent('PLAYER_TARGET_CHANGED', UpdateTargetRole, true)

@@ -181,11 +181,10 @@ end
 
 local function Place()
 	local px = ns.Pixels(holder, 1)
-	local size = ns.layout.ButtonPixels(holder)
-	local tall = ns.layout.WideButtonPixels(holder)
+	local size, tall = ns.layout.RectButtonPixels(holder)
 	local step = size + ns.layout.buttonSpacing
 
-	holder:SetSize(math.max(1, ns.layout.GridPixels(holder, #buttons)) * px, tall * px)
+	holder:SetSize(math.max(1, ns.layout.GridPixels(holder, #buttons, size)) * px, tall * px)
 	local bar3 = ns.actionbar.bar3
 	if bar3:GetRight() then
 		holder:ClearAllPoints()

@@ -148,14 +148,13 @@ local function Layout()
 	local items = Collect()
 	local count = math.min(#items, MAX_BUTTONS)
 	local px = ns.Pixels(holder, 1)
-	local size = ns.layout.ButtonPixels(holder)
-	local tall = ns.layout.WideButtonPixels(holder)
+	local size, tall = ns.layout.RectButtonPixels(holder)
 	local step = size + ns.layout.buttonSpacing
 
 	holder:ClearAllPoints()
 	holder:SetPoint('TOPLEFT', UIParent, 'TOPLEFT',
 		ns.layout.EdgePixels(holder) * px, -ns.layout.EdgePixels(holder) * px)
-	holder:SetSize(math.max(1, ns.layout.GridPixels(holder, math.max(count, 1))) * px, tall * px)
+	holder:SetSize(math.max(1, ns.layout.GridPixels(holder, math.max(count, 1), size)) * px, tall * px)
 
 	for i = 1, count do
 		local item = items[i]

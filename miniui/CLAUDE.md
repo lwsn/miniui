@@ -32,9 +32,10 @@ Blizzard_GamepadActionBars ("Camelot").
   (`ns.layout.gap`), and the screen's edges keep a margin
   (`ns.layout.edge`, in UI units; `ns.layout.EdgePixels`). Use these rather
   than local copies.
-- Sizes come from `ns.layout` in `core.lua`. `buttonSize` drives the action
-  button size (`ns.layout.ButtonPixels`, `GridPixels`); bar 1's buttons are
-  `mainButtonShrink` smaller (`MainButtonPixels`), and the player, target,
+- Sizes come from `ns.layout` in `core.lua`. `barHeight` drives the action
+  button size: icons are 2:1, a thin bar tall and twice as wide
+  (`ns.layout.ButtonPixels`, `WideButtonPixels`, `GridPixels`); bar 1's icons
+  are `mainButtonShrink` shorter and still 2:1 (`MainButtonPixels`), and the player, target,
   cast bars, cooldown timeline and meter rows follow bar 1's row height. The square
   minimap's side (and the chat's and damage meter's height) is
   `ns.layout.meterRows` meter bars (`MeterPixels`); the meter's width takes

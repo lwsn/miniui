@@ -58,9 +58,6 @@ end
 
 -- Sizes shared between modules, in UI units.
 ns.layout = {
-	-- Square action button icon (stance, bag, quest item and leave-vehicle
-	-- buttons); wide buttons are this wide (ButtonPixels).
-	buttonSize = 31,
 	-- Physical pixels between action buttons, aura icons and other tiles in
 	-- one group: -1 makes neighbours share their 1px border.
 	buttonSpacing = -1,
@@ -89,10 +86,12 @@ ns.layout = {
 	targetAuras = { columns = 4, rows = 1 },
 }
 
--- Action button size in pixels: the icon (buttonSize) plus a 1px border on
--- each side.
+-- Action button size in pixels, border included: wide buttons' width
+-- (bars 2 and 3, stance, bag and quest item bars) and square buttons' side
+-- (minimap buttons, leave vehicle). Icons are 2:1: twice as wide as a thin
+-- bar (BarPixels), plus a 1px border on each side.
 function ns.layout.ButtonPixels(frame)
-	return math.max(1, math.floor(ns.layout.buttonSize / ns.Pixels(frame, 1) + 0.5)) + 2
+	return 2 * ns.layout.BarPixels(frame) + 2
 end
 
 -- The screen-edge margin in whole pixels.
@@ -119,18 +118,28 @@ function ns.layout.SideWidth(frame)
 	return math.min(math.floor(ns.layout.sideWidth / px) * px, room)
 end
 
--- Length in pixels of a run of `count` action buttons.
-function ns.layout.GridPixels(frame, count)
-	return count * ns.layout.ButtonPixels(frame) + (count - 1) * ns.layout.buttonSpacing
+-- Length in pixels of a run of `count` action buttons, each `size` pixels
+-- (default ButtonPixels).
+function ns.layout.GridPixels(frame, count, size)
+	size = size or ns.layout.ButtonPixels(frame)
+	return count * size + (count - 1) * ns.layout.buttonSpacing
 end
 
--- Action bar 1's buttons, width and height in pixels: wide buttons
--- mainButtonShrink pixels narrower and shorter than the others.
+-- Action bar 1's buttons, width and height in pixels, border included:
+-- icons mainButtonShrink pixels shorter than the other wide buttons', and
+-- still 2:1.
 ns.layout.mainButtonShrink = 2
 
 function ns.layout.MainButtonPixels(frame)
-	local shrink = ns.layout.mainButtonShrink
-	return ns.layout.ButtonPixels(frame) - shrink, ns.layout.WideButtonPixels(frame) - shrink
+	local icon = math.max(1, ns.layout.BarPixels(frame) - ns.layout.mainButtonShrink)
+	return 2 * icon + 2, icon + 2
+end
+
+-- The other rectangular buttons (bars 2 and 3, stance, bag and quest item
+-- bars), width and height in pixels, border included: bar 1's size. For a
+-- thin bar's height instead: ButtonPixels, WideButtonPixels.
+function ns.layout.RectButtonPixels(frame)
+	return ns.layout.MainButtonPixels(frame)
 end
 
 -- Action bar 1's width in pixels.
@@ -179,13 +188,20 @@ end
 -- The player strip (unitframes/style.lua), in pixels: total height, border
 -- included; the health bar's height; the power bar's, as tall as a bar 1
 -- button's icon (so a bar 1 row, border included). Health is as tall as
--- the additional power that splits the power bar (its bottom half, the
--- smaller one when odd, below a 1px divider), and so is the target's power.
+-- power.
 function ns.layout.PlayerPixels(frame)
 	local _, button = ns.layout.MainButtonPixels(frame)
 	local power = button - 2
-	local health = math.max(1, math.floor((power - 1) / 2))
-	return 1 + health + 1 + power + 1, health, power
+	return 1 + power + 1 + power + 1, power, power
+end
+
+-- A thin bar in the stack, in pixels, without its border: the bottom half
+-- of the player's power bar below a 1px divider (the smaller half when odd),
+-- where the additional power goes. The target's power bar, the pet strip
+-- and the combo points are as tall.
+function ns.layout.ThinPixels(frame)
+	local _, _, power = ns.layout.PlayerPixels(frame)
+	return math.max(1, math.floor((power - 1) / 2))
 end
 
 -- Party column under the stack (unitframes/spawn.lua), in pixels: from bar
@@ -203,8 +219,7 @@ end
 -- third, which gets a leftover pixel first. As tall as the combo points.
 function ns.layout.PetPixels(frame)
 	local size, extra = ns.SplitPixels(ns.layout.MainPixels(frame), 3, ns.layout.buttonSpacing)
-	local _, health = ns.layout.PlayerPixels(frame)
-	return size + (extra > 0 and 1 or 0), health + 2
+	return size + (extra > 0 and 1 or 0), ns.layout.ThinPixels(frame) + 2
 end
 
 -- Player and target cast bars (unitframes/style.lua): height in pixels,
@@ -215,11 +230,11 @@ function ns.layout.CastPixels(frame)
 end
 
 -- The target frame's height in pixels: a health bar as tall as the player's
--- power bar (a bar 1 button's icon), a power bar as thin as the player's
--- health bar, inside a 1px border and divider (unitframes/style.lua).
+-- power bar (a bar 1 button's icon), a thin power bar (ThinPixels), inside
+-- a 1px border and divider (unitframes/style.lua).
 function ns.layout.TargetPixels(frame)
-	local _, health, power = ns.layout.PlayerPixels(frame)
-	return power + health + 3
+	local _, _, power = ns.layout.PlayerPixels(frame)
+	return power + ns.layout.ThinPixels(frame) + 3
 end
 
 -- UI units are not screen pixels unless the UI scale is exactly 768/screenHeight,

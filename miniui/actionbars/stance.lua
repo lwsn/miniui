@@ -77,11 +77,10 @@ local function Setup()
 	count = math.min(MAX, GetNumShapeshiftForms() or 0)
 
 	local px = ns.Pixels(holder, 1)
-	local size = ns.layout.ButtonPixels(holder)
-	local tall = ns.layout.WideButtonPixels(holder)
+	local size, tall = ns.layout.RectButtonPixels(holder)
 	local step = size + ns.layout.buttonSpacing
 
-	holder:SetSize(math.max(1, ns.layout.GridPixels(holder, math.max(1, count))) * px, tall * px)
+	holder:SetSize(math.max(1, ns.layout.GridPixels(holder, math.max(1, count), size)) * px, tall * px)
 	local bar2 = ns.actionbar.bar2
 	if bar2:GetLeft() then
 		holder:ClearAllPoints()

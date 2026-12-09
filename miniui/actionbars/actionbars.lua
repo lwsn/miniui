@@ -301,16 +301,14 @@ bar:SetAttribute('_onstate-page', ([[
 -- anchored to it are protected.
 local function Layout()
 	local px = ns.Pixels(bar, 1)
-	local size = ns.layout.ButtonPixels(bar)
 	local spacing = ns.layout.buttonSpacing
-	local short = ns.layout.WideButtonPixels(bar)
 
 	local below = {} -- per side: the bar the next one stacks on
 	for _, def in ipairs(BARS) do
 		local frame = def.frame
 		local columns = def.columns
 		local rows = math.ceil(NUM / columns)
-		local wide, tall = size, def.wide and short or size
+		local wide, tall = ns.layout.RectButtonPixels(bar)
 		if def.main then
 			wide, tall = ns.layout.MainButtonPixels(bar)
 		end

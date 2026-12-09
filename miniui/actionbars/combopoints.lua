@@ -35,8 +35,7 @@ local shown = 0 -- number of dots laid out
 local function Layout(count)
 	shown = count
 	local px = ns.Pixels(holder, 1)
-	local _, health = ns.layout.PlayerPixels(holder)
-	local height = health + 2
+	local height = ns.layout.ThinPixels(holder) + 2
 	local barWidth = ns.layout.MainPixels(holder)
 	local width, extra = ns.SplitPixels(barWidth, count, GAP)
 
