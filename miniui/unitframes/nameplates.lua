@@ -34,10 +34,12 @@ local MARKER_GAP = 2 -- pixels between the marker and the bar
 
 -- Packing box: the client stacks plates by the plate's size. It is the
 -- health box plus this many pixels around it; debuffs, cast bar and marker
--- may stick out into neighbouring plates.
-local PAD_X = 3
-local PAD_TOP = 6
-local PAD_BOTTOM = 3
+-- may stick out into neighbouring plates. The client adds spacing of its
+-- own between stacked plates, so negative values inset the box into the
+-- health box to tighten the stack.
+local PAD_X = 0
+local PAD_TOP = 0
+local PAD_BOTTOM = 0
 
 -- Room above and below the health box in the packing box, in frame's units.
 local function PlateExtents(frame)
@@ -433,14 +435,17 @@ oUF:Factory(function(self)
 	local driver = self:SpawnNamePlates('miniuiNameplate')
 	local px = ns.Pixels(UIParent, 1)
 	-- Plate size: the packing box (see PlateExtents). Hit test insets trim
-	-- the click area back to the health box. Set after the driver's own (it
-	-- applies them on SetSize/SetCVars).
+	-- the click area back to the health box; with negative padding they are
+	-- 0 and the click area is the (smaller) plate. Set after the driver's
+	-- own (it applies them on SetSize/SetCVars).
 	local box = ns.Snap(UIParent, ns.layout.barHeight) + 2 * px
 	local above, below = PlateExtents(UIParent)
 	local padX = PAD_X * px
 	driver:SetSize(ns.Snap(UIParent, WIDTH) + 2 * padX, above + box + below)
 	driver:SetCVars(ScaleCVars())
-	C_NamePlateManager.SetNamePlateHitTestInsets(Enum.NamePlateType.Enemy, padX, padX, above, below)
+	local max = math.max
+	C_NamePlateManager.SetNamePlateHitTestInsets(Enum.NamePlateType.Enemy,
+		max(padX, 0), max(padX, 0), max(above, 0), max(below, 0))
 	driver:SetAddedCallback(function(plate)
 		Relayout(plate)
 		UpdateReaction(plate)
