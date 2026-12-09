@@ -36,6 +36,17 @@ Things dropped or deferred along the way.
 - [ ] Stance bar: confirm clicking the active form cancels it
 - [ ] Pet bar: confirm right-click autocast isn't blocked
 
+## Auras
+
+- [ ] Player and target: show only combat-relevant buffs and debuffs next to
+      the frames
+- [ ] A separate frame for raid buffs and the like, maybe with the ones
+      missing for the group's comp
+- [ ] Party/raid: mini-bars for my combat-relevant buffs on each member
+- [ ] Party/raid: indicator when a member is missing my buff(s)
+- [ ] Party/raid: indicator when a member has a debuff I can dispel, or
+      another (maybe raid-relevant) debuff
+
 ## Objective tracker
 
 First pass (`tracker/`): Blizzard's tracker rebuilt with outlined text,
