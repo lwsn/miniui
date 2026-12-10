@@ -72,7 +72,10 @@ end
 function ns.auras.AttachPlayer(self)
 	local _, top = ns.layout.MainButtonPixels(self)
 	local shape = ns.layout.playerAuras
-	SideBlock(self, 'LEFT', top, shape, 'HELPFUL', { cancelButton = 'RightButtonUp' })
+	SideBlock(self, 'LEFT', top, shape, 'HELPFUL', {
+		cancelButton = 'RightButtonUp',
+		candidateFilters = { maxDuration = ns.auras.SHORT }, -- the rest: auras/player.lua
+	})
 	SideBlock(self, 'RIGHT', top, shape, 'HARMFUL', { dispelBorder = true })
 end
 

@@ -16,6 +16,11 @@ ns.auras = {
 	-- replaces its tint.
 	BUFF_EDGE = { 0.16, 0.30, 0.17 }, -- dark green
 	DEBUFF_EDGE = { 0.36, 0.13, 0.12 }, -- dark red
+	-- Your buffs under a minute go beside the stack; the rest (raid buffs,
+	-- flasks, forms...) above the chat. In seconds, on the aura's full
+	-- duration (candidateFilters' maxDuration/minDuration test that, not
+	-- the time left); between whole seconds so neither group gets both.
+	SHORT = 59.5,
 }
 
 -- The elapsed bar is pushed straight to its value: an eased push would
