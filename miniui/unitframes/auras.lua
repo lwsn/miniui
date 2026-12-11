@@ -11,10 +11,9 @@ local _, ns = ...
 -- bottom) to the timeline's (the last one's). Target: one row, level with
 -- its health bar, which is one bar 1 row tall with its border.
 --
--- Target: only what you cast. No hostility switching needed: you can't buff
--- enemies, and your debuffs on friends are rare and worth seeing (Weakened
--- Soul, Forbearance). The only buffs that show on a hostile target are ones
--- cast before it turned hostile, like on a duel partner.
+-- Target: all buffs, friend or enemy (on enemies: what to purge, steal or
+-- wait out). Debuffs only what you cast: your debuffs on friends are rare
+-- and worth seeing (Weakened Soul, Forbearance).
 
 local function GroupOptions(self, options)
 	local spacing = ns.Pixels(self, ns.layout.buttonSpacing)
@@ -83,7 +82,7 @@ end
 function ns.auras.AttachTarget(self)
 	local top = ns.layout.TargetPixels(self)
 	local shape = ns.layout.targetAuras
-	SideBlock(self, 'LEFT', top, shape, 'HELPFUL|PLAYER', {})
+	SideBlock(self, 'LEFT', top, shape, 'HELPFUL', {})
 	SideBlock(self, 'RIGHT', top, shape, 'HARMFUL|PLAYER', { dispelBorder = true })
 end
 
