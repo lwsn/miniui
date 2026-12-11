@@ -28,6 +28,7 @@ bags\sets.lua
 unitframes\unitframes.xml
 auras\player.lua
 auras\procs.lua
+auras\missing.lua
 chat\chat.lua
 chat\format.lua
 chat\history.lua

@@ -73,7 +73,11 @@ Blizzard_GamepadActionBars ("Camelot").
 - **Checking media files.** Use `C_UIFileAsset.IsKnownFile(path)`.
   `SetFont`/`GetFont` probing gives false negatives in this client.
 - **Aura containers.** Aura data (lookups, `UNIT_AURA` payloads) is fully
-  secret in combat, so aura-driven display goes through `AuraContainer`
+  secret in combat, and lookups like `C_UnitAuras.GetAuraDataByIndex` then raise an
+  error ("Auras cannot be accessed when secret") rather than return secret
+  values, so check `C_Secrets.ShouldAurasBeSecret()` (falling back to
+  `InCombatLockdown()`) before reading them (see `auras/missing.lua`). In-combat
+  aura-driven display goes through `AuraContainer`
   (`CustomAuraContainerTemplate`): the client filters and shows buttons, Lua
   only builds them. Rules, learned the hard way (see `auras/procs.lua`):
   build containers and groups at login or out of combat; use `AddAuraGroup`
