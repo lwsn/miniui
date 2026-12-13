@@ -32,6 +32,7 @@ auras\missing.lua
 chat\chat.lua
 chat\format.lua
 chat\history.lua
+chat\channels.lua
 meters\damagemeter.lua
 chat\indicators.lua
 tracker\core.lua
