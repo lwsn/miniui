@@ -39,7 +39,6 @@ local BUFFS = {
    },
    DRUID = {
       { spells = { 1126 }, auras = { 21849 } }, -- Mark of the Wild, Gift of the Wild
-      { spells = { 16864 } }, -- Omen of Clarity
    },
    PALADIN = {
       -- Any blessing on yourself, greater ones included.
