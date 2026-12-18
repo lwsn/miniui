@@ -14,6 +14,10 @@
 -- refreshed set keeps what it had there. Locks belong to a set; like
 -- Blizzard's "Ignore This Slot", they're set from a slot's gear popout while
 -- the set is selected in the equipment manager.
+--
+-- Each set also says which kinds of weapon setup it may use (two-handers,
+-- dual wield, shield, off-hand item), from checkboxes in the set's edit
+-- (gear) menu.
 
 local function Print(...)
 	print('|cff9a9a9aPawnSets:|r', ...)
@@ -56,6 +60,54 @@ local function Locks(setID, create)
 		PawnSetsSetLocks[setID] = locks
 	end
 	return locks or NO_LOCKS
+end
+
+-- Weapon setups a set may use, by set ID: key -> true/false, saved per
+-- character. A key left unset takes the default for the set's scale.
+local OPTIONS = {
+	{ key = 'twoHand', label = 'Two-handers' },
+	{ key = 'dualWield', label = 'Dual wield', usable = function() return CanDualWield and CanDualWield() end },
+	{ key = 'shield', label = 'Shield' },
+	{ key = 'holdable', label = 'Off-hand item' },
+}
+
+-- Pawn's protection scales value a shield only for its armor and block,
+-- while MeleeDps makes any off-hand weapon or held item outscore it; a tank
+-- wants a shield, so these start with the other off hands off.
+local SHIELD_SCALES = { WARRIOR3 = true, PALADIN2 = true }
+
+local function DefaultOption(scaleName, key)
+	if key == 'twoHand' then
+		local scale = PawnCommon and PawnCommon.Scales and PawnCommon.Scales[scaleName]
+		return not (scale and scale.DoNotShow2HUpgrades)
+	end
+	if key == 'dualWield' or key == 'holdable' then
+		for internal in pairs(SHIELD_SCALES) do
+			if scaleName == PawnGetProviderScaleName('Classic', internal) then return false end
+		end
+	end
+	return true
+end
+
+-- key -> whether the set may use it.
+local function Options(setID, scaleName)
+	local stored = setID and PawnSetsSetOptions and PawnSetsSetOptions[setID] or {}
+	local options = {}
+	for _, option in ipairs(OPTIONS) do
+		local value = stored[option.key]
+		if value == nil then value = DefaultOption(scaleName, option.key) end
+		options[option.key] = value
+	end
+	return options
+end
+
+local function SetOption(setID, scaleName, key, value)
+	PawnSetsSetOptions = PawnSetsSetOptions or {}
+	local stored = PawnSetsSetOptions[setID] or {}
+	-- Back to the default leaves nothing stored.
+	if value == DefaultOption(scaleName, key) then value = nil end
+	stored[key] = value
+	PawnSetsSetOptions[setID] = next(stored) and stored or nil
 end
 
 -- Blizzard's localized slot names.
@@ -201,8 +253,9 @@ local function BestFor(items, slot)
 end
 
 -- Slot -> chosen item, for unlocked slots that have a scored candidate.
--- Picks must fit with the items held in locked slots.
-local function Plan(scaleName, list, held, locks)
+-- Picks must fit with the items held in locked slots, and the off hand and
+-- two-handers with the set's options.
+local function Plan(scaleName, list, held, locks, options)
 	local plan = {}
 	local bySlot, rings, mains, offs, twos = {}, {}, {}, {}, {}
 	local dualWield = CanDualWield and CanDualWield()
@@ -211,10 +264,18 @@ local function Plan(scaleName, list, held, locks)
 		local t = item.invType
 		local slot = PawnGetSlotsForItemType(t)
 		if t == 'INVTYPE_2HWEAPON' then
-			twos[#twos + 1] = item
+			if options.twoHand then twos[#twos + 1] = item end
 		elseif slot == MAINHAND or slot == OFFHAND then
 			if MAIN_TYPES[t] and slot == MAINHAND then mains[#mains + 1] = item end
-			if OFF_TYPES[t] or (t == 'INVTYPE_WEAPON' and dualWield) then offs[#offs + 1] = item end
+			local off
+			if t == 'INVTYPE_SHIELD' then
+				off = options.shield
+			elseif t == 'INVTYPE_HOLDABLE' then
+				off = options.holdable
+			elseif t == 'INVTYPE_WEAPONOFFHAND' or (t == 'INVTYPE_WEAPON' and dualWield) then
+				off = options.dualWield
+			end
+			if off then offs[#offs + 1] = item end
 		elseif t == 'INVTYPE_FINGER' then
 			rings[#rings + 1] = item
 		else
@@ -304,8 +365,8 @@ local function Plan(scaleName, list, held, locks)
 			end
 		end
 	end
-	-- Scales that hide one-hand or two-hand upgrades prefer the other.
-	if scale.DoNotShow2HUpgrades and bestMain then bestTwo = nil end
+	-- Scales that hide one-hand upgrades prefer two-handers (whether
+	-- two-handers are used at all is the set's option).
 	if scale.DoNotShow1HUpgrades and bestTwo then bestMain = nil end
 	if bestTwo and (not bestMain or twoScore > oneScore) then
 		plan[MAINHAND] = bestTwo
@@ -405,12 +466,13 @@ local function Run(scaleName)
 	if InCombatLockdown() then return Print("Can't swap gear in combat.") end
 	if not PawnCommon.Scales[scaleName] then return Print('No Pawn scale ' .. tostring(scaleName) .. '.') end
 
-	local locks = Locks(C_EquipmentSet.GetEquipmentSetID(SetName(scaleName)))
+	local setID = C_EquipmentSet.GetEquipmentSetID(SetName(scaleName))
+	local locks, options = Locks(setID), Options(setID, scaleName)
 	local list, missing, held = Collect(scaleName, locks)
 	if missing > 0 then
 		return Print(missing .. ' items are still loading; try again in a moment.')
 	end
-	local plan = Plan(scaleName, list, held, locks)
+	local plan = Plan(scaleName, list, held, locks, options)
 
 	local changed = 0
 	for _, slot in ipairs(ORDER) do
@@ -425,7 +487,7 @@ local function Run(scaleName)
 	-- What the locks held back: the plan without them, for locked slots,
 	-- leaving out items the locked plan uses elsewhere anyway.
 	if next(locks) then
-		local free = Plan(scaleName, Collect(scaleName, {}), {}, {})
+		local free = Plan(scaleName, Collect(scaleName, {}), {}, {}, options)
 		local used = {}
 		for _, item in pairs(plan) do used[item.guid] = true end
 		for _, slot in ipairs(ORDER) do
@@ -621,6 +683,43 @@ local function AttachRows()
 	return true
 end
 
+-- Set options ------------------------------------------------------------------
+
+-- The edit (gear) button's menu: checkboxes for the set's options, on sets
+-- named after a scale. The menu belongs to the pane, not the row, so the
+-- row is the one whose edit button was clicked (still under the mouse).
+local function AttachMenu()
+	if not Menu or not Menu.ModifyMenu then return true end
+	local pane = PaperDollFrame and PaperDollFrame.EquipmentManagerPane
+	local scrollBox = pane and pane.ScrollBox
+	if not scrollBox then return false end
+	if pane.pawnSetsMenu then return true end
+	pane.pawnSetsMenu = true
+
+	Menu.ModifyMenu('MENU_PAPERDOLL_FRAME', function(_, root)
+		local setID
+		scrollBox:ForEachFrame(function(row)
+			if row.EditButton and row.EditButton:IsMouseOver() then setID = row.setID end
+		end)
+		local name = setID and C_EquipmentSet.GetEquipmentSetInfo(setID)
+		local scaleName = name and ScaleNamed(name)
+		if not scaleName then return end
+
+		root:CreateDivider()
+		root:CreateTitle('Best gear may use')
+		for _, option in ipairs(OPTIONS) do
+			if not option.usable or option.usable() then
+				root:CreateCheckbox(option.label,
+					function() return Options(setID, scaleName)[option.key] end,
+					function()
+						SetOption(setID, scaleName, option.key, not Options(setID, scaleName)[option.key])
+					end)
+			end
+		end
+	end)
+	return true
+end
+
 -- Slot locks ----------------------------------------------------------------------
 
 -- Like Blizzard's ignore slot: a big mark over locked slots, and the same
@@ -761,6 +860,7 @@ local function AttachLocks()
 	if C_EquipmentSet.DeleteEquipmentSet then
 		hooksecurefunc(C_EquipmentSet, 'DeleteEquipmentSet', function(setID)
 			if PawnSetsSetLocks then PawnSetsSetLocks[setID] = nil end
+			if PawnSetsSetOptions then PawnSetsSetOptions[setID] = nil end
 		end)
 	end
 
@@ -776,6 +876,6 @@ local loader = CreateFrame('Frame')
 loader:RegisterEvent('PLAYER_LOGIN')
 loader:RegisterEvent('ADDON_LOADED')
 loader:SetScript('OnEvent', function(self)
-	local rows, popup, locks = AttachRows(), AttachPopup(), AttachLocks()
-	if rows and popup and locks then self:UnregisterAllEvents() end
+	local rows, popup, locks, menu = AttachRows(), AttachPopup(), AttachLocks(), AttachMenu()
+	if rows and popup and locks and menu then self:UnregisterAllEvents() end
 end)
